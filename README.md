@@ -28,7 +28,7 @@ A Zig-based MCP (Model Context Protocol) server providing language intelligence 
 
 2. Build the server:
    ```bash
-   ./build.sh
+   ./run-build.sh
    ```
 
    Or manually:
@@ -161,7 +161,7 @@ Returns the project directory structure, listing all `.kl` files.
 ### Server doesn't start
 
 1. Ensure Zig 0.15+ is installed: `zig version`
-2. Rebuild from source: `./build.sh`
+2. Rebuild from source: `./run-build.sh`
 3. Check that the binary exists: `ls -la zig-out/bin/mcp-klar`
 
 ### No diagnostics returned
