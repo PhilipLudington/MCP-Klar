@@ -292,3 +292,24 @@
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
 **Found by:** /qa-review fix-check on fix/mk-pcze-tool-reply-lifetime, 2026-12-23 — code-reviewer; verified by reading `src/mcp/server.zig:141`.
+
+---
+
+## [ ] Bug MK-9CQ7: The server never stops when its input breaks
+
+**Status:** Open
+
+**System:** server main loop — `Server.run` (`src/mcp/server.zig`)
+
+**Description:** When reading its input fails, `run` logs the error and tries again, except for `EndOfStream` and `BrokenPipe`. `File.read` (`src/compat.zig`) returns neither of those: it returns `InputOutput` or `Unexpected`. An input that keeps failing therefore makes the server loop forever, using a full processor core and logging on every pass.
+
+**Steps to reproduce:**
+1. Run `zig-out/bin/mcp-klar < /tmp`, so every read of its input fails.
+
+**Expected:** The server logs the error once and exits.
+
+**Actual:** It keeps running, and wrote about 19 MB of the same log line to stderr in one second.
+
+**Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Found by:** /qa-review on fix/mk-npsa-stdio-message-reading, 2026-12-23 — code-reviewer; reviewer's evidence, not re-run; `src/mcp/server.zig:97` and `src/compat.zig:296` read.
