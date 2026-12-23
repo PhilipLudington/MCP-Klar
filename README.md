@@ -22,7 +22,7 @@ A Zig-based MCP (Model Context Protocol) server providing language intelligence 
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/your-username/MCP-Klar.git
+   git clone https://github.com/PhilipLudington/MCP-Klar.git
    cd MCP-Klar
    ```
 
