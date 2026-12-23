@@ -16,5 +16,6 @@
       "resultsFile": ".build-results.json",
       "command": "./run-build.sh"
     }
-  ]
+  ],
+  "ledgerMarker": "MK"
 }
