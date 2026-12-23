@@ -14,9 +14,12 @@
   Reviewed: 2026-12-23 3e286a50 (gaps 3, Philip 0)
 - [ ] MK-DEQH Checker scope storage — Bug MK-D8Y9: code nested six scopes deep crashes every tool that type-checks, because scopes point at parents inside a list that moves when it grows. (crash; found 2026-12-23 reviewing MK-PCZE)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
-- [ ] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
+- [x] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+  Reviewed: 2026-12-23 7cd4b06b (gaps 0, Philip 0)
 - [ ] MK-TA62 Message validation — Bug MK-BXAK: `handleMessage` in `src/mcp/server.zig` crashes on a message that is not an object, or whose method is not a string. (crash; found: qa-review 2026-12-23)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+- [ ] MK-4ART Server main loop — Bug MK-9CQ7: `Server.run` in `src/mcp/server.zig` retries a failing input forever, using a full core and flooding the log. (hang; found: qa-review 2026-12-23)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
 - [ ] MK-Q6RH Parser node lists — Bug MK-YJS8: valid files with two or more functions get false errors, because a list of nodes is stored as a range of positions that also takes in the nodes nested between them. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 building MK-PCZE)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line, and the installed `klar check`
