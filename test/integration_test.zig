@@ -688,6 +688,65 @@ test "every tool names the file it could not read (Bug MK-SPTH)" {
     }
 }
 
+test "every tool names a file with a long path it could not read (Bug MK-SPTH)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const long_path = "/nope/" ++ "a/" ** 150 ++ "x.kl";
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = long_path });
+    try params.put(alloc, "line", .{ .integer = 1 });
+    try params.put(alloc, "column", .{ .integer = 1 });
+
+    for (all_tools) |tool| {
+        errdefer std.debug.print("tool: {s}\n", .{tool.name});
+        const reply = try roundTrip(alloc, try tool.handler(alloc, .{ .object = params }));
+        try testing.expect(reply.object.get("isError").?.bool);
+        try testing.expectEqualStrings("Failed to read file '" ++ long_path ++ "': FileNotFound", replyText(reply));
+    }
+}
+
+test "klar_completions names the receiver type of a struct (Bug MK-WU4S)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = "x.kl" });
+    try params.put(alloc, "content", .{ .string = "struct Point { x: i32 }\nlet p: Point = Point { x: 1 }\np." });
+    try params.put(alloc, "line", .{ .integer = 3 });
+    try params.put(alloc, "column", .{ .integer = 3 });
+
+    const reply = try roundTrip(alloc, try tools.completions.execute(alloc, .{ .object = params }));
+    try testing.expectEqualStrings("Point", reply.object.get("data").?.object.get("receiver_type").?.string);
+}
+
+/// Dispatches a request whose params have the wrong shape and expects a refusal.
+fn expectInvalidParams(method: []const u8, params: std.json.Value) !void {
+    var router = Router.init(testing.allocator);
+    defer router.deinit();
+
+    const response = try router.dispatch(method, params);
+    try testing.expectEqual(mcp.protocol.ErrorCode.invalid_params, response.@"error".?.code);
+}
+
+test "router refuses tools/call params that are not an object" {
+    try expectInvalidParams("tools/call", .{ .integer = 1 });
+}
+
+test "router refuses a tool name that is not a string" {
+    var params: std.json.ObjectMap = .empty;
+    defer params.deinit(testing.allocator);
+    try params.put(testing.allocator, "name", .{ .integer = 1 });
+
+    try expectInvalidParams("tools/call", .{ .object = params });
+}
+
+test "router refuses resources/read params that are not an object" {
+    try expectInvalidParams("resources/read", .{ .integer = 1 });
+}
+
 fn failingTool(_: std.mem.Allocator, _: ?std.json.Value) anyerror!std.json.Value {
     return error.Boom;
 }
