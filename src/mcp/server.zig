@@ -130,15 +130,19 @@ pub const Server = struct {
     }
 
     fn handleMessage(self: *Server, message: []const u8) !void {
+        // Holds the parsed request and its reply, until the reply is sent
+        var arena = std.heap.ArenaAllocator.init(self.allocator);
+        defer arena.deinit();
+        const allocator = arena.allocator();
+
         // Parse JSON-RPC request
-        var parsed = std.json.parseFromSlice(std.json.Value, self.allocator, message, .{}) catch {
+        const parsed = std.json.parseFromSliceLeaky(std.json.Value, allocator, message, .{}) catch {
             const response = protocol.errorResponse(null, protocol.ErrorCode.parse_error, "Parse error");
             try self.sendResponse(response);
             return;
         };
-        defer parsed.deinit();
 
-        const obj = switch (parsed.value) {
+        const obj = switch (parsed) {
             .object => |o| o,
             else => {
                 const response = protocol.errorResponse(null, protocol.ErrorCode.invalid_request, "Message must be an object");
@@ -175,7 +179,7 @@ pub const Server = struct {
         const params = obj.get("params");
 
         // Dispatch request
-        var response = try self.router.dispatch(method, params);
+        var response = try self.router.dispatch(allocator, method, params);
         response.id = id;
 
         try self.sendResponse(response);
@@ -185,6 +189,8 @@ pub const Server = struct {
         // Build JSON response manually
         var obj: std.json.ObjectMap = .empty;
         defer obj.deinit(self.allocator);
+        var err_obj: std.json.ObjectMap = .empty;
+        defer err_obj.deinit(self.allocator);
 
         try obj.put(self.allocator, "jsonrpc", .{ .string = "2.0" });
 
@@ -202,7 +208,6 @@ pub const Server = struct {
         }
 
         if (response.@"error") |err| {
-            var err_obj: std.json.ObjectMap = .empty;
             try err_obj.put(self.allocator, "code", .{ .integer = err.code });
             try err_obj.put(self.allocator, "message", .{ .string = err.message });
             try obj.put(self.allocator, "error", .{ .object = err_obj });

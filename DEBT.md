@@ -1,8 +1,8 @@
 # Project Debt
 
-## [ ] Debt MK-9M4Z: The server never frees a reply after sending it
+## [x] Debt MK-9M4Z: The server never frees a reply after sending it
 
-**Status:** Open
+**Status:** Paid
 **Kind:** performance
 **Where:** `src/mcp/server.zig` (`handleMessage`, `sendResponse`)
 **Due when:** touching `src/mcp/server.zig`
@@ -14,6 +14,8 @@
 **Verified by:** the debug build's leak report after an `initialize` and one `tools/call` — answer key: Zig's `DebugAllocator`, which must print no `leaked` line (`rules/plan-format.md` § Verified by)
 
 **Found by:** /plan-review of MK-PCZE, 2026-12-23 — Plan Reviewer.
+
+**Paid:** `handleMessage` gives each request its own arena, passes it to `Router.dispatch` and through it to the tools and resources, and frees it once the reply is sent; `sendResponse` frees the error object it builds (`src/mcp/server.zig`, `src/mcp/router.zig`). On fix/mk-ta62-message-validation, 2026-12-23.
 
 ---
 

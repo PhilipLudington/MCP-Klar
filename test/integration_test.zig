@@ -27,7 +27,7 @@ test "initialize returns server capabilities" {
     var router = Router.init(alloc);
     defer router.deinit();
 
-    const response = try router.dispatch("initialize", null);
+    const response = try router.dispatch(alloc, "initialize", null);
 
     // Should have a result
     const result = response.result orelse return error.TestUnexpectedResult;
@@ -60,7 +60,7 @@ test "tools/list returns registered tools" {
     }.handle;
     try router.register("test_tool", dummy_handler);
 
-    const response = try router.dispatch("tools/list", null);
+    const response = try router.dispatch(alloc, "tools/list", null);
     const result = response.result orelse return error.TestUnexpectedResult;
     const result_obj = result.object;
     const tools_val = result_obj.get("tools") orelse return error.TestUnexpectedResult;
@@ -76,7 +76,7 @@ test "resources/list returns registered resources" {
     var router = Router.init(alloc);
     defer router.deinit();
 
-    const response = try router.dispatch("resources/list", null);
+    const response = try router.dispatch(alloc, "resources/list", null);
     const result = response.result orelse return error.TestUnexpectedResult;
     const result_obj = result.object;
     const resources_val = result_obj.get("resources") orelse return error.TestUnexpectedResult;
@@ -96,7 +96,7 @@ test "unknown method returns error" {
     var router = Router.init(alloc);
     defer router.deinit();
 
-    const response = try router.dispatch("unknown/method", null);
+    const response = try router.dispatch(alloc, "unknown/method", null);
 
     const err = response.@"error" orelse return error.TestUnexpectedResult;
     try testing.expectEqual(@as(i64, -32601), err.code);
@@ -111,7 +111,7 @@ test "tools/call with missing params returns error" {
     var router = Router.init(alloc);
     defer router.deinit();
 
-    const response = try router.dispatch("tools/call", null);
+    const response = try router.dispatch(alloc, "tools/call", null);
 
     const err = response.@"error" orelse return error.TestUnexpectedResult;
     try testing.expectEqual(@as(i64, -32602), err.code);
@@ -130,7 +130,7 @@ test "tools/call with unknown tool returns error" {
     const empty_args: std.json.ObjectMap = .empty;
     try params.put(alloc, "arguments", .{ .object = empty_args });
 
-    const response = try router.dispatch("tools/call", .{ .object = params });
+    const response = try router.dispatch(alloc, "tools/call", .{ .object = params });
 
     const err = response.@"error" orelse return error.TestUnexpectedResult;
     try testing.expectEqual(@as(i64, -32601), err.code);
@@ -762,7 +762,7 @@ fn expectInvalidParams(method: []const u8, params: std.json.Value) !void {
     var router = Router.init(testing.allocator);
     defer router.deinit();
 
-    const response = try router.dispatch(method, params);
+    const response = try router.dispatch(testing.allocator, method, params);
     try testing.expectEqual(mcp.protocol.ErrorCode.invalid_params, response.@"error".?.code);
 }
 
@@ -807,13 +807,13 @@ test "router names the tool or resource that failed (Bug MK-SPTH)" {
 
     var call: std.json.ObjectMap = .empty;
     try call.put(alloc, "name", .{ .string = "bad_tool" });
-    const tool_response = try router.dispatch("tools/call", .{ .object = call });
+    const tool_response = try router.dispatch(alloc, "tools/call", .{ .object = call });
     const tool_message = try roundTrip(alloc, .{ .string = tool_response.@"error".?.message });
     try testing.expectEqualStrings("Tool 'bad_tool' failed: Boom", tool_message.string);
 
     var read: std.json.ObjectMap = .empty;
     try read.put(alloc, "uri", .{ .string = "klar://bad" });
-    const resource_response = try router.dispatch("resources/read", .{ .object = read });
+    const resource_response = try router.dispatch(alloc, "resources/read", .{ .object = read });
     const resource_message = try roundTrip(alloc, .{ .string = resource_response.@"error".?.message });
     try testing.expectEqualStrings("Resource 'klar://bad' failed: Boom", resource_message.string);
 }
@@ -947,4 +947,26 @@ test "server refuses a message of the wrong shape and keeps running (Bug MK-BXAK
         try testing.expectEqual(@as(i64, 99), answer.get("id").?.integer);
         try testing.expect(answer.get("result") != null);
     }
+}
+
+test "server frees every reply after sending it (Debt MK-9M4Z)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    // The server runs on the testing allocator, which fails the test on a leak.
+    const replies = try serverReplies(testing.allocator, arena.allocator(),
+        \\{"jsonrpc":"2.0","id":1,"method":"initialize"}
+        \\{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+        \\{"jsonrpc":"2.0","id":3,"method":"resources/list"}
+        \\{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"klar_check","arguments":{"file":"a.kl","content":"fn main() -> i32 { return x }"}}}
+        \\{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"klar_symbols","arguments":{"file":"a.kl","content":"fn main() -> i32 { return 0 }"}}}
+        \\{"jsonrpc":"2.0","id":6,"method":"resources/read","params":{"uri":"klar://project/structure"}}
+        \\{"jsonrpc":"2.0","id":7,"method":"nope"}
+        \\{"jsonrpc":"2.0","id":8}
+        \\not json
+        \\
+    );
+    try testing.expectEqual(@as(usize, 9), replies.len);
+    for (replies[0..6]) |reply| try testing.expect(reply.object.get("result") != null);
+    for (replies[6..]) |reply| try testing.expect(reply.object.get("error") != null);
 }
