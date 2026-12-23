@@ -19,7 +19,7 @@
 - [x] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
   Reviewed: 2026-12-23 7cd4b06b (gaps 0, Philip 0)
-- [ ] MK-TA62 Message validation — Bug MK-BXAK: `handleMessage` in `src/mcp/server.zig` crashes on a message that is not an object, or whose method is not a string. (crash; found: qa-review 2026-12-23)
+- [x] MK-TA62 Message validation — Bug MK-BXAK: `handleMessage` in `src/mcp/server.zig` crashes on a message that is not an object, or whose method is not a string. (crash; found: qa-review 2026-12-23)
   The error reply carries the request's `id` whenever the message has one the server can read, "Missing method" included; otherwise `null`. (rule: DESIGN.md § Transport, JSON-RPC 2.0 § 5 "Response object")
   The two new messages follow the wording of the existing ones, "Missing method" and "Params must be an object". (builder's choice)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line

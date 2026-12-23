@@ -138,19 +138,16 @@ pub const Server = struct {
         };
         defer parsed.deinit();
 
-        const obj = parsed.value.object;
-
-        // Extract request fields
-        const method_value = obj.get("method") orelse {
-            const response = protocol.errorResponse(null, protocol.ErrorCode.invalid_request, "Missing method");
-            try self.sendResponse(response);
-            return;
+        const obj = switch (parsed.value) {
+            .object => |o| o,
+            else => {
+                const response = protocol.errorResponse(null, protocol.ErrorCode.invalid_request, "Message must be an object");
+                try self.sendResponse(response);
+                return;
+            },
         };
-        const method = method_value.string;
 
-        const params = obj.get("params");
-
-        // Get request ID
+        // Get the request ID first, so that a refusal below carries it too
         var id: ?protocol.Request.RequestId = null;
         if (obj.get("id")) |id_value| {
             switch (id_value) {
@@ -159,6 +156,23 @@ pub const Server = struct {
                 else => {},
             }
         }
+
+        // Extract request fields
+        const method_value = obj.get("method") orelse {
+            const response = protocol.errorResponse(id, protocol.ErrorCode.invalid_request, "Missing method");
+            try self.sendResponse(response);
+            return;
+        };
+        const method = switch (method_value) {
+            .string => |s| s,
+            else => {
+                const response = protocol.errorResponse(id, protocol.ErrorCode.invalid_request, "Method must be a string");
+                try self.sendResponse(response);
+                return;
+            },
+        };
+
+        const params = obj.get("params");
 
         // Dispatch request
         var response = try self.router.dispatch(method, params);
