@@ -14,3 +14,20 @@
 **Verified by:** the debug build's leak report after an `initialize` and one `tools/call` — answer key: Zig's `DebugAllocator`, which must print no `leaked` line (`rules/plan-format.md` § Verified by)
 
 **Found by:** /plan-review of MK-PCZE, 2026-12-23 — Plan Reviewer.
+
+---
+
+## [ ] Debt MK-CMWR: The test wrapper cannot run a single test
+
+**Status:** Open
+**Kind:** tooling
+**Where:** `run-tests.sh`, `build.zig`
+**Due when:** touching `run-tests.sh` · touching `build.zig`
+
+**Description:** `run-tests.sh` always runs the whole suite, so a builder cannot break one line and run only the test that should catch it. It was not paid with MK-DEQH because that item changes only the checker. The suite takes seconds today, so the cost is still small.
+
+**Payment:** Add a single-test filter to the test wrapper: a `-Dtest-filter` option in `build.zig`, given to every test binary, and an argument to `run-tests.sh` that passes it on. A filtered run must not write `.test-results.json`, because AirTower's badge means the whole suite.
+
+**Verified by:** `./run-tests.sh "Scope parent lookup"` — answer key: Zig's own summary, which must count one test passed, and an unchanged `.test-results.json` (`rules/plan-format.md` § Verified by)
+
+**Found by:** /continue-plan on fix/mk-deqh-checker-scope-storage, 2026-12-23 — Builder.
