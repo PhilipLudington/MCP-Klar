@@ -2,6 +2,21 @@
 
 > Zig-based MCP server providing Klar language intelligence to Claude Code
 
+## Next Up
+
+**Blocks when:** Claude Code, the server's one client, would hit it through one of the server's tools or resources.
+
+- [ ] MK-PCZE Tool reply lifetime — Bugs MK-6HXY, MK-WU4S, MK-SPTH: `klar_check` crashes the server on ordinary files, and replies carry garbage text, because results and replies point at memory that has already been released; `analyzeDocument` returns storage that stays valid, and a reply owns its strings. (crash; found 2026-12-23 trying MK-9M2J)
+  Error text covers every copy, all six tools and the router's two messages, not only `klar_check`'s. (rule: continue-plan § rule 4, Copies)
+  The checker's own dead scope pointers are a different code path, so they are Bug MK-D8Y9 with a line of its own. (rule: plan-format.md § Next Up, a line names a system)
+  Copied strings use the allocator the tool was given, like the rest of the reply; freeing whole replies is Debt MK-9M4Z. (builder's choice)
+  Verified by: the steps to reproduce in the three bug entries — answer key: their **Expected** lines, and `DESIGN.md` § Graceful Degradation
+  Reviewed: 2026-12-23 3e286a50 (gaps 3, Philip 0)
+- [ ] MK-DEQH Checker scope storage — Bug MK-D8Y9: code nested six scopes deep crashes every tool that type-checks, because scopes point at parents inside a list that moves when it grows. (crash; found 2026-12-23 reviewing MK-PCZE)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+- [ ] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+
 ## Phase 1: Project Setup ✅
 
 - [x] MK-2C89 Initialize Zig project with `build.zig` and `build.zig.zon`
@@ -60,6 +75,7 @@
 - [x] MK-PN3Y Handle `content` parameter for unsaved buffers
 - [x] MK-YTJK Write integration tests for klar_check
 - [ ] MK-9M2J Test end-to-end with Claude Code
+  Needs: MK-PCZE, MK-DEQH and MK-NPSA.
 
 **Milestone: MVP - Claude can validate Klar code snippets**
 

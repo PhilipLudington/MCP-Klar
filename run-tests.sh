@@ -12,10 +12,21 @@ TEST_OUTPUT=$(zig build test 2>&1) || {
     # Tests failed
     echo "$TEST_OUTPUT"
 
-    # Try to parse failure count from output
-    FAILED=$(echo "$TEST_OUTPUT" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' || echo "1")
-    PASSED=$(echo "$TEST_OUTPUT" | grep -oE '[0-9]+/[0-9]+ tests passed' | grep -oE '^[0-9]+' || echo "0")
-    TOTAL=$((PASSED + FAILED))
+    # Count from the "X/Y tests passed" summary, so crashed tests count as failed.
+    # One line only: a second line in an arithmetic expansion is a syntax error, which
+    # makes bash skip the rest of this block, "exit 1" included.
+    SUMMARY=$(echo "$TEST_OUTPUT" | grep -oE '[0-9]+/[0-9]+ tests passed' | head -n 1 || true)
+    COUNTS=${SUMMARY%% *}
+    PASSED=${COUNTS%%/*}
+    TOTAL=${COUNTS##*/}
+    PASSED=${PASSED:-0}
+    TOTAL=${TOTAL:-0}
+    FAILED=$((TOTAL - PASSED))
+    if [ "$FAILED" -lt 1 ]; then
+        # The build itself failed, so no test is counted as failing.
+        FAILED=1
+        TOTAL=$((PASSED + FAILED))
+    fi
 
     cat > .test-results.json << EOF
 {
@@ -37,7 +48,7 @@ PASSED=$(echo "$TEST_OUTPUT" | grep -oE '[0-9]+/[0-9]+ tests passed' | grep -oE 
 
 if [ -z "$PASSED" ]; then
     # No test count in output - count test declarations in source
-    TOTAL=$(grep -r "^test " src/ | wc -l | tr -d ' ')
+    TOTAL=$(grep -r "^test " src/ test/ | wc -l | tr -d ' ')
     PASSED=$TOTAL
 else
     TOTAL=$(echo "$TEST_OUTPUT" | grep -oE '[0-9]+/[0-9]+ tests passed' | grep -oE '/[0-9]+' | tr -d '/')
