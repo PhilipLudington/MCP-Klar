@@ -1,4 +1,5 @@
 # Project Bugs
+<!-- format: bug 1 -->
 
 ## [ ] Bug MK-ED24: README install steps clone from a placeholder address
 
