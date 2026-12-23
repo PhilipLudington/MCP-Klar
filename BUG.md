@@ -278,9 +278,9 @@
 
 ---
 
-## [ ] Bug MK-BXAK: A message of the wrong shape crashes the server
+## [x] Bug MK-BXAK: A message of the wrong shape crashes the server
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** message validation — `Server.handleMessage` (`src/mcp/server.zig`)
 
@@ -297,6 +297,10 @@
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
 **Found by:** /qa-review fix-check on fix/mk-pcze-tool-reply-lifetime, 2026-12-23 — code-reviewer; verified by reading `src/mcp/server.zig:141`.
+
+**Fix:** `handleMessage` checks that the message is an object and its `method` a string, and answers -32600 when either is not. It reads the `id` before those checks, so the reply carries it, for a missing method too (`src/mcp/server.zig`).
+
+**Test:** `test/integration_test.zig`, "server refuses a message of the wrong shape and keeps running (Bug MK-BXAK)".
 
 ---
 

@@ -59,31 +59,33 @@ pub const Router = struct {
     }
 
     /// Dispatches a request to the appropriate handler.
-    pub fn dispatch(self: *Router, method: []const u8, params: ?std.json.Value) !Response {
+    /// The reply is allocated in `allocator`, piece by piece, and nothing here frees it:
+    /// pass an arena that lives until the reply is sent.
+    pub fn dispatch(self: *Router, allocator: Allocator, method: []const u8, params: ?std.json.Value) !Response {
         // Handle MCP lifecycle methods
         if (std.mem.eql(u8, method, "initialize")) {
-            return self.handleInitialize(params);
+            return handleInitialize(allocator, params);
         }
         if (std.mem.eql(u8, method, "initialized")) {
             return self.handleInitialized();
         }
         if (std.mem.eql(u8, method, "tools/list")) {
-            return self.handleToolsList();
+            return handleToolsList(allocator);
         }
         if (std.mem.eql(u8, method, "tools/call")) {
-            return self.handleToolsCall(params);
+            return self.handleToolsCall(allocator, params);
         }
         if (std.mem.eql(u8, method, "resources/list")) {
-            return self.handleResourcesList();
+            return self.handleResourcesList(allocator);
         }
         if (std.mem.eql(u8, method, "resources/read")) {
-            return self.handleResourcesRead(params);
+            return self.handleResourcesRead(allocator, params);
         }
 
         return protocol.errorResponse(null, ErrorCode.method_not_found, "Unknown method");
     }
 
-    fn handleInitialize(self: *Router, params: ?std.json.Value) Response {
+    fn handleInitialize(allocator: Allocator, params: ?std.json.Value) Response {
         _ = params;
 
         var result: std.json.ObjectMap = .empty;
@@ -93,23 +95,23 @@ pub const Router = struct {
 
         // Tools capability
         var tools_cap: std.json.ObjectMap = .empty;
-        tools_cap.put(self.allocator, "listChanged", .{ .bool = false }) catch {};
-        capabilities.put(self.allocator, "tools", .{ .object = tools_cap }) catch {};
+        tools_cap.put(allocator, "listChanged", .{ .bool = false }) catch {};
+        capabilities.put(allocator, "tools", .{ .object = tools_cap }) catch {};
 
         // Resources capability
         var resources_cap: std.json.ObjectMap = .empty;
-        resources_cap.put(self.allocator, "subscribe", .{ .bool = false }) catch {};
-        resources_cap.put(self.allocator, "listChanged", .{ .bool = false }) catch {};
-        capabilities.put(self.allocator, "resources", .{ .object = resources_cap }) catch {};
+        resources_cap.put(allocator, "subscribe", .{ .bool = false }) catch {};
+        resources_cap.put(allocator, "listChanged", .{ .bool = false }) catch {};
+        capabilities.put(allocator, "resources", .{ .object = resources_cap }) catch {};
 
         // Build server info
         var server_info: std.json.ObjectMap = .empty;
-        server_info.put(self.allocator, "name", .{ .string = "mcp-klar" }) catch {};
-        server_info.put(self.allocator, "version", .{ .string = "0.1.0" }) catch {};
+        server_info.put(allocator, "name", .{ .string = "mcp-klar" }) catch {};
+        server_info.put(allocator, "version", .{ .string = "0.1.0" }) catch {};
 
-        result.put(self.allocator, "protocolVersion", .{ .string = "2024-11-05" }) catch {};
-        result.put(self.allocator, "capabilities", .{ .object = capabilities }) catch {};
-        result.put(self.allocator, "serverInfo", .{ .object = server_info }) catch {};
+        result.put(allocator, "protocolVersion", .{ .string = "2024-11-05" }) catch {};
+        result.put(allocator, "capabilities", .{ .object = capabilities }) catch {};
+        result.put(allocator, "serverInfo", .{ .object = server_info }) catch {};
 
         return protocol.successResponse(null, .{ .object = result });
     }
@@ -120,17 +122,17 @@ pub const Router = struct {
         return protocol.successResponse(null, .{ .object = empty_obj });
     }
 
-    fn handleToolsList(self: *Router) Response {
-        var tools = std.json.Array.init(self.allocator);
+    fn handleToolsList(allocator: Allocator) Response {
+        var tools = std.json.Array.init(allocator);
 
         // klar_check tool
-        self.addTool(&tools, "klar_check", "Type check a Klar file and return diagnostics", &[_]ToolProperty{
+        addTool(allocator, &tools, "klar_check", "Type check a Klar file and return diagnostics", &[_]ToolProperty{
             .{ .name = "file", .typ = "string", .description = "Path to .kl file", .required = true },
             .{ .name = "content", .typ = "string", .description = "File content override (for unsaved buffers)", .required = false },
         });
 
         // klar_completions tool
-        self.addTool(&tools, "klar_completions", "Get code completions at a position in a Klar file", &[_]ToolProperty{
+        addTool(allocator, &tools, "klar_completions", "Get code completions at a position in a Klar file", &[_]ToolProperty{
             .{ .name = "file", .typ = "string", .description = "Path to .kl file", .required = true },
             .{ .name = "line", .typ = "integer", .description = "Line number (1-indexed)", .required = true },
             .{ .name = "column", .typ = "integer", .description = "Column number (1-indexed)", .required = true },
@@ -139,7 +141,7 @@ pub const Router = struct {
         });
 
         // klar_definition tool
-        self.addTool(&tools, "klar_definition", "Go to definition of a symbol at a position", &[_]ToolProperty{
+        addTool(allocator, &tools, "klar_definition", "Go to definition of a symbol at a position", &[_]ToolProperty{
             .{ .name = "file", .typ = "string", .description = "Path to .kl file", .required = true },
             .{ .name = "line", .typ = "integer", .description = "Line number (1-indexed)", .required = true },
             .{ .name = "column", .typ = "integer", .description = "Column number (1-indexed)", .required = true },
@@ -147,7 +149,7 @@ pub const Router = struct {
         });
 
         // klar_hover tool
-        self.addTool(&tools, "klar_hover", "Get type and documentation info for a symbol at a position", &[_]ToolProperty{
+        addTool(allocator, &tools, "klar_hover", "Get type and documentation info for a symbol at a position", &[_]ToolProperty{
             .{ .name = "file", .typ = "string", .description = "Path to .kl file", .required = true },
             .{ .name = "line", .typ = "integer", .description = "Line number (1-indexed)", .required = true },
             .{ .name = "column", .typ = "integer", .description = "Column number (1-indexed)", .required = true },
@@ -155,7 +157,7 @@ pub const Router = struct {
         });
 
         // klar_references tool
-        self.addTool(&tools, "klar_references", "Find all references to a symbol at a position", &[_]ToolProperty{
+        addTool(allocator, &tools, "klar_references", "Find all references to a symbol at a position", &[_]ToolProperty{
             .{ .name = "file", .typ = "string", .description = "Path to .kl file", .required = true },
             .{ .name = "line", .typ = "integer", .description = "Line number (1-indexed)", .required = true },
             .{ .name = "column", .typ = "integer", .description = "Column number (1-indexed)", .required = true },
@@ -164,14 +166,14 @@ pub const Router = struct {
         });
 
         // klar_symbols tool
-        self.addTool(&tools, "klar_symbols", "List all symbols in a Klar file", &[_]ToolProperty{
+        addTool(allocator, &tools, "klar_symbols", "List all symbols in a Klar file", &[_]ToolProperty{
             .{ .name = "file", .typ = "string", .description = "Path to .kl file", .required = true },
             .{ .name = "content", .typ = "string", .description = "File content override (for unsaved buffers)", .required = false },
             .{ .name = "kind", .typ = "string", .description = "Filter by symbol kind (function, struct, enum, variable, etc.)", .required = false },
         });
 
         var result: std.json.ObjectMap = .empty;
-        result.put(self.allocator, "tools", .{ .array = tools }) catch {};
+        result.put(allocator, "tools", .{ .array = tools }) catch {};
 
         return protocol.successResponse(null, .{ .object = result });
     }
@@ -183,36 +185,36 @@ pub const Router = struct {
         required: bool,
     };
 
-    fn addTool(self: *Router, tools: *std.json.Array, name: []const u8, description: []const u8, properties: []const ToolProperty) void {
+    fn addTool(allocator: Allocator, tools: *std.json.Array, name: []const u8, description: []const u8, properties: []const ToolProperty) void {
         var tool: std.json.ObjectMap = .empty;
-        tool.put(self.allocator, "name", .{ .string = name }) catch {};
-        tool.put(self.allocator, "description", .{ .string = description }) catch {};
+        tool.put(allocator, "name", .{ .string = name }) catch {};
+        tool.put(allocator, "description", .{ .string = description }) catch {};
 
         var schema: std.json.ObjectMap = .empty;
-        schema.put(self.allocator, "type", .{ .string = "object" }) catch {};
+        schema.put(allocator, "type", .{ .string = "object" }) catch {};
 
         var props: std.json.ObjectMap = .empty;
-        var required_arr = std.json.Array.init(self.allocator);
+        var required_arr = std.json.Array.init(allocator);
 
         for (properties) |prop| {
             var prop_obj: std.json.ObjectMap = .empty;
-            prop_obj.put(self.allocator, "type", .{ .string = prop.typ }) catch {};
-            prop_obj.put(self.allocator, "description", .{ .string = prop.description }) catch {};
-            props.put(self.allocator, prop.name, .{ .object = prop_obj }) catch {};
+            prop_obj.put(allocator, "type", .{ .string = prop.typ }) catch {};
+            prop_obj.put(allocator, "description", .{ .string = prop.description }) catch {};
+            props.put(allocator, prop.name, .{ .object = prop_obj }) catch {};
 
             if (prop.required) {
                 required_arr.append(.{ .string = prop.name }) catch {};
             }
         }
 
-        schema.put(self.allocator, "properties", .{ .object = props }) catch {};
-        schema.put(self.allocator, "required", .{ .array = required_arr }) catch {};
-        tool.put(self.allocator, "inputSchema", .{ .object = schema }) catch {};
+        schema.put(allocator, "properties", .{ .object = props }) catch {};
+        schema.put(allocator, "required", .{ .array = required_arr }) catch {};
+        tool.put(allocator, "inputSchema", .{ .object = schema }) catch {};
 
         tools.append(.{ .object = tool }) catch {};
     }
 
-    fn handleToolsCall(self: *Router, params: ?std.json.Value) Response {
+    fn handleToolsCall(self: *Router, allocator: Allocator, params: ?std.json.Value) Response {
         const p = params orelse {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing params");
         };
@@ -235,35 +237,35 @@ pub const Router = struct {
             return protocol.errorResponse(null, ErrorCode.method_not_found, "Unknown tool");
         };
 
-        const result = handler(self.allocator, arguments) catch |err| {
+        const result = handler(allocator, arguments) catch |err| {
             // Build comprehensive error message
             // Allocated, since the server reads it after this function returns.
-            const msg = std.fmt.allocPrint(self.allocator, "Tool '{s}' failed: {s}", .{ name, @errorName(err) }) catch "Tool error";
+            const msg = std.fmt.allocPrint(allocator, "Tool '{s}' failed: {s}", .{ name, @errorName(err) }) catch "Tool error";
             return protocol.errorResponse(null, ErrorCode.internal_error, msg);
         };
 
         return protocol.successResponse(null, result);
     }
 
-    fn handleResourcesList(self: *Router) Response {
-        var resources = std.json.Array.init(self.allocator);
+    fn handleResourcesList(self: *Router, allocator: Allocator) Response {
+        var resources = std.json.Array.init(allocator);
 
         for (self.resource_defs.items) |def| {
             var resource: std.json.ObjectMap = .empty;
-            resource.put(self.allocator, "uri", .{ .string = def.uri }) catch {};
-            resource.put(self.allocator, "name", .{ .string = def.name }) catch {};
-            resource.put(self.allocator, "description", .{ .string = def.description }) catch {};
-            resource.put(self.allocator, "mimeType", .{ .string = def.mime_type }) catch {};
+            resource.put(allocator, "uri", .{ .string = def.uri }) catch {};
+            resource.put(allocator, "name", .{ .string = def.name }) catch {};
+            resource.put(allocator, "description", .{ .string = def.description }) catch {};
+            resource.put(allocator, "mimeType", .{ .string = def.mime_type }) catch {};
             resources.append(.{ .object = resource }) catch {};
         }
 
         var result: std.json.ObjectMap = .empty;
-        result.put(self.allocator, "resources", .{ .array = resources }) catch {};
+        result.put(allocator, "resources", .{ .array = resources }) catch {};
 
         return protocol.successResponse(null, .{ .object = result });
     }
 
-    fn handleResourcesRead(self: *Router, params: ?std.json.Value) Response {
+    fn handleResourcesRead(self: *Router, allocator: Allocator, params: ?std.json.Value) Response {
         const p = params orelse {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing params");
         };
@@ -284,10 +286,10 @@ pub const Router = struct {
             return protocol.errorResponse(null, ErrorCode.method_not_found, "Unknown resource");
         };
 
-        const result = handler(self.allocator, uri) catch |err| {
+        const result = handler(allocator, uri) catch |err| {
             // Build comprehensive error message with URI context
             // Allocated, since the server reads it after this function returns.
-            const msg = std.fmt.allocPrint(self.allocator, "Resource '{s}' failed: {s}", .{ uri, @errorName(err) }) catch "Resource error";
+            const msg = std.fmt.allocPrint(allocator, "Resource '{s}' failed: {s}", .{ uri, @errorName(err) }) catch "Resource error";
             return protocol.errorResponse(null, ErrorCode.internal_error, msg);
         };
 
