@@ -1890,3 +1890,40 @@ test "Type check: nested scopes" {
 
     try std.testing.expect(!result.checker_inst.hasErrors());
 }
+
+test "Type check: names resolve through forty nested blocks (Bug MK-D8Y9)" {
+    const allocator = std.testing.allocator;
+    const depth = 40;
+    const cases = [_]struct { innermost: []const u8, expected_error: ?[]const u8 }{
+        // `f` is declared in the global scope and `a`, a bool, in the function's.
+        .{ .innermost = "f", .expected_error = null },
+        .{ .innermost = "a", .expected_error = null },
+        .{ .innermost = "-a", .expected_error = "negation requires numeric operand" },
+        // The nearest `a` wins: the loop's has no known type, so negating it is fine.
+        .{ .innermost = "for a in a {\n-a\n}", .expected_error = null },
+        .{ .innermost = "zz", .expected_error = "undefined identifier 'zz'" },
+    };
+
+    for (cases) |case| {
+        errdefer std.debug.print("innermost: {s}\n", .{case.innermost});
+        const source = try std.mem.concat(allocator, u8, &.{
+            "fn f(a: bool) {\n", "if true {\n" ** depth, case.innermost, "\n", "}\n" ** depth, "}\n",
+        });
+        defer allocator.free(source);
+
+        var result = try parseAndCheck(allocator, source);
+        defer result.checker_inst.deinit();
+        defer result.tree.deinit();
+
+        const diagnostics = result.checker_inst.getDiagnostics();
+        if (case.expected_error) |expected| {
+            try std.testing.expectEqual(@as(usize, 1), diagnostics.len);
+            try std.testing.expectEqualStrings(expected, diagnostics[0].message);
+        } else {
+            try std.testing.expectEqual(@as(usize, 0), diagnostics.len);
+        }
+
+        // Closed scopes are gone; only the global one is left.
+        try std.testing.expectEqual(@as(usize, 1), result.checker_inst.scopes.items.len);
+    }
+}

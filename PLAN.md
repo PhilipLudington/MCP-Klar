@@ -13,7 +13,9 @@
   Verified by: the steps to reproduce in the three bug entries — answer key: their **Expected** lines, and `DESIGN.md` § Graceful Degradation
   Reviewed: 2026-12-23 3e286a50 (gaps 3, Philip 0)
 - [ ] MK-DEQH Checker scope storage — Bug MK-D8Y9: code nested six scopes deep crashes every tool that type-checks, because scopes point at parents inside a list that moves when it grows. (crash; found 2026-12-23 reviewing MK-PCZE)
+  Each scope is allocated on its own and the list holds pointers to them; a closed scope is still removed and freed, so the tools list the same scopes as before. (builder's choice)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+  Reviewed: 2026-12-23 453404a5 (gaps 1, Philip 0)
 - [x] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
   Reviewed: 2026-12-23 7cd4b06b (gaps 0, Philip 0)

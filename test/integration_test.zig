@@ -689,6 +689,40 @@ test "every tool names the file it could not read (Bug MK-SPTH)" {
     }
 }
 
+test "every tool answers for code nested six scopes deep (Bug MK-D8Y9)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = "x.kl" });
+    try params.put(alloc, "content", .{ .string =
+        \\fn f(a: i32) {
+        \\    for i in a {
+        \\        if true {
+        \\            if true {
+        \\                if true {
+        \\                    a
+        \\                }
+        \\            }
+        \\        }
+        \\    }
+        \\}
+    });
+    try params.put(alloc, "line", .{ .integer = 1 });
+    try params.put(alloc, "column", .{ .integer = 4 });
+
+    for (all_tools) |tool| {
+        errdefer std.debug.print("tool: {s}\n", .{tool.name});
+        const reply = try roundTrip(alloc, try tool.handler(alloc, .{ .object = params }));
+        if (reply.object.get("isError")) |is_error| try testing.expect(!is_error.bool);
+    }
+
+    const check_reply = try roundTrip(alloc, try tools.check.execute(alloc, .{ .object = params }));
+    const diagnostics = check_reply.object.get("data").?.object.get("diagnostics").?.array.items;
+    try testing.expectEqual(@as(usize, 0), diagnostics.len);
+}
+
 test "every tool names a file with a long path it could not read (Bug MK-SPTH)" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
