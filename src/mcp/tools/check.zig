@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const makeErrorResponse = @import("reply.zig").makeErrorResponse;
 const checker = @import("compiler").checker;
 const utils = @import("utils");
 const cached_analysis = @import("cached_analysis.zig");
@@ -130,20 +131,6 @@ fn makeDiagnosticInfo(
     return &diagnostics.items[diagnostics.items.len - 1];
 }
 
-fn makeErrorResponse(allocator: Allocator, message: []const u8) !std.json.Value {
-    var content_arr = std.json.Array.init(allocator);
-    var content_obj = @as(std.json.ObjectMap, .empty);
-    try content_obj.put(allocator, "type", .{ .string = "text" });
-    try content_obj.put(allocator, "text", .{ .string = message });
-    try content_arr.append(.{ .object = content_obj });
-
-    var outer = @as(std.json.ObjectMap, .empty);
-    try outer.put(allocator, "content", .{ .array = content_arr });
-    try outer.put(allocator, "isError", .{ .bool = true });
-
-    return .{ .object = outer };
-}
-
 fn buildSuccessResponse(
     allocator: Allocator,
     file_path: []const u8,
@@ -156,7 +143,8 @@ fn buildSuccessResponse(
     for (diagnostics) |diag| {
         var diag_obj = @as(std.json.ObjectMap, .empty);
         try diag_obj.put(allocator, "severity", .{ .string = diag.severity });
-        try diag_obj.put(allocator, "message", .{ .string = diag.message });
+        // The AST and the checker own the message and are freed before the reply is sent.
+        try diag_obj.put(allocator, "message", .{ .string = try allocator.dupe(u8, diag.message) });
         try diag_obj.put(allocator, "file", .{ .string = diag.file });
         try diag_obj.put(allocator, "line", .{ .integer = @intCast(diag.line) });
         try diag_obj.put(allocator, "column", .{ .integer = @intCast(diag.column) });

@@ -6,7 +6,7 @@
 
 **Blocks when:** Claude Code, the server's one client, would hit it through one of the server's tools or resources.
 
-- [ ] MK-PCZE Tool reply lifetime — Bugs MK-6HXY, MK-WU4S, MK-SPTH: `klar_check` crashes the server on ordinary files, and replies carry garbage text, because results and replies point at memory that has already been released; `analyzeDocument` returns storage that stays valid, and a reply owns its strings. (crash; found 2026-12-23 trying MK-9M2J)
+- [x] MK-PCZE Tool reply lifetime — Bugs MK-6HXY, MK-WU4S, MK-SPTH: `klar_check` crashes the server on ordinary files, and replies carry garbage text, because results and replies point at memory that has already been released; `analyzeDocument` returns storage that stays valid, and a reply owns its strings. (crash; found 2026-12-23 trying MK-9M2J)
   Error text covers every copy, all six tools and the router's two messages, not only `klar_check`'s. (rule: continue-plan § rule 4, Copies)
   The checker's own dead scope pointers are a different code path, so they are Bug MK-D8Y9 with a line of its own. (rule: plan-format.md § Next Up, a line names a system)
   Copied strings use the allocator the tool was given, like the rest of the reply; freeing whole replies is Debt MK-9M4Z. (builder's choice)
@@ -16,6 +16,12 @@
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
 - [ ] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+- [ ] MK-Q6RH Parser node lists — Bug MK-YJS8: valid files with two or more functions get false errors, because a list of nodes is stored as a range of positions that also takes in the nodes nested between them. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 building MK-PCZE)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line, and the installed `klar check`
+- [ ] MK-HR4A Comment at the start of a file — Bug MK-68K9: a valid file that opens with a `//` comment gets false errors. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 building MK-PCZE)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line, and the installed `klar check`
+- [ ] MK-JR8H Checker built-ins — Bug MK-492H: the type `String` and the function `println` are reported as undefined. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 trying MK-9M2J)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** lines, and the installed `klar check`
 
 ## Phase 1: Project Setup ✅
 
@@ -75,7 +81,7 @@
 - [x] MK-PN3Y Handle `content` parameter for unsaved buffers
 - [x] MK-YTJK Write integration tests for klar_check
 - [ ] MK-9M2J Test end-to-end with Claude Code
-  Needs: MK-PCZE, MK-DEQH and MK-NPSA.
+  Needs: MK-DEQH, MK-NPSA, MK-Q6RH, MK-HR4A and MK-JR8H.
 
 **Milestone: MVP - Claude can validate Klar code snippets**
 

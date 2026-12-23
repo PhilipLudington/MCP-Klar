@@ -50,9 +50,9 @@
 
 ---
 
-## [ ] Bug MK-6HXY: klar_check crashes the server on ordinary Klar files
+## [x] Bug MK-6HXY: klar_check crashes the server on ordinary Klar files
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** tool reply lifetime — `analyzeDocument` (`src/mcp/tools/cached_analysis.zig`), `buildSuccessResponse` (`src/mcp/tools/check.zig`), every tool's `makeErrorResponse`, `Router.handleToolsCall`, `Router.handleResourcesRead`
 
@@ -68,11 +68,15 @@
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
+**Fix:** `analyzeDocument` puts the `Ast` and the `Checker` on the heap, so the pointers in `AnalysisResult` and `Checker.tree` stay valid until `deinit` (`src/mcp/tools/cached_analysis.zig`).
+
+**Test:** `test/integration_test.zig`, "klar_check reports the undefined variable in the errors fixture (Bug MK-6HXY)".
+
 ---
 
-## [ ] Bug MK-WU4S: klar_check returns garbage bytes as the diagnostic messages in `data`
+## [x] Bug MK-WU4S: klar_check returns garbage bytes as the diagnostic messages in `data`
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** tool reply lifetime — `analyzeDocument` (`src/mcp/tools/cached_analysis.zig`), `buildSuccessResponse` (`src/mcp/tools/check.zig`), every tool's `makeErrorResponse`, `Router.handleToolsCall`, `Router.handleResourcesRead`
 
@@ -88,11 +92,15 @@
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
+**Fix:** `buildSuccessResponse` copies each message into the reply (`src/mcp/tools/check.zig`).
+
+**Test:** `test/integration_test.zig`, the two "klar_check messages in data match the text" tests (Bug MK-WU4S).
+
 ---
 
-## [ ] Bug MK-SPTH: Every tool answers a missing file with garbage bytes
+## [x] Bug MK-SPTH: Every tool answers a missing file with garbage bytes
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** tool reply lifetime — `analyzeDocument` (`src/mcp/tools/cached_analysis.zig`), `buildSuccessResponse` (`src/mcp/tools/check.zig`), every tool's `makeErrorResponse`, `Router.handleToolsCall`, `Router.handleResourcesRead`
 
@@ -107,6 +115,10 @@
 **Actual:** Random bytes that are not valid UTF-8, from all six tools.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Fix:** The six copies of `makeErrorResponse` are one function that copies its message (`src/mcp/tools/reply.zig`), and the router allocates its two failure messages (`src/mcp/router.zig`).
+
+**Test:** `test/integration_test.zig`, "every tool names the file it could not read (Bug MK-SPTH)" and "router names the tool or resource that failed (Bug MK-SPTH)".
 
 ---
 
@@ -172,22 +184,61 @@
 
 ---
 
-## [ ] Bug MK-492H: klar_check rejects the built-in type `String`
+## [ ] Bug MK-YJS8: Valid files with two or more functions get false errors
 
 **Status:** Open
 
-**Deferred:** Phase 7 — MK-9M2J, the Claude Code end-to-end test; whether that test needs it fixed is a scope question for Philip.
+**System:** parser node lists — `finishNodeList`, `NodeRange` (`src/compiler/parser.zig`, `src/compiler/ast.zig`) and every loop over such a range
+
+**Description:** The parser stores a list of nodes as the range from its first node's position to its last one's. Nodes nested inside the later items sit between those positions, so a loop over the list visits them too. With two functions, `checkModule` checks the second one's statements again as if they stood at the top of the file, outside any function. The crash of Bug MK-6HXY hid this.
+
+**Steps to reproduce:**
+1. Start `zig-out/bin/mcp-klar` and send `initialize`.
+2. Send `tools/call` for `klar_check` with a file holding `fn add(a: i32, b: i32) -> i32 { return a + b }` and `fn main() -> i32 { return 0 }`, one statement per line.
+
+**Expected:** 0 errors, as the installed `klar check` reports.
+
+**Actual:** `return type mismatch: expected void, found i32`. `~/Fun/Klar/examples/hello.kl` gets several such errors.
+
+**Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+---
+
+## [ ] Bug MK-68K9: A file that opens with a comment gets false errors
+
+**Status:** Open
+
+**System:** parser comment skipping — `Parser.init`, `Parser.advance` (`src/compiler/parser.zig`)
+
+**Description:** `advance` skips comments, but the parser's first token does not go through that skip, so a `//` comment on the first line is parsed as an expression.
+
+**Steps to reproduce:**
+1. Start `zig-out/bin/mcp-klar` and send `initialize`.
+2. Send `tools/call` for `klar_check` with a `// hi` line followed by `fn main() -> i32 { return 0 }`.
+
+**Expected:** 0 errors, as the installed `klar check` reports.
+
+**Actual:** `1:1: error: expected expression`, and a false return type error after it.
+
+**Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+---
+
+## [ ] Bug MK-492H: klar_check rejects the built-ins `String` and `println`
+
+**Status:** Open
 
 **System:** checker built-ins — the primitive type and built-in function tables in `src/compiler/checker.zig`
 
-**Description:** The checker does not know the type `String`, so code that names it, as both files in `test/fixtures/` do, is reported as an error. The installed compiler accepts it: `klar check` on a function returning `String` with a number in its body gives only `return type mismatch: expected String, got i32`.
+**Description:** The checker does not know the type `String`, so code that names it, as both files in `test/fixtures/` do, is reported as an error. The installed compiler accepts it: `klar check` on a function returning `String` with a number in its body gives only `return type mismatch: expected String, got i32`. The built-in function `println` is unknown in the same way.
 
 **Steps to reproduce:**
 1. Start `zig-out/bin/mcp-klar` and send `initialize`.
 2. Send `tools/call` for `klar_check` with `file` `x.kl` and `content` `fn f() -> String { 1 }`.
+3. Do the same with a `main` that calls `println("x")` and returns 0.
 
-**Expected:** One error, for returning a number where `String` is expected.
+**Expected:** Step 2: one error, for returning a number where `String` is expected. Step 3: 0 errors.
 
-**Actual:** Two errors, both `undefined type 'String'`.
+**Actual:** Step 2: two errors, both `undefined type 'String'`. Step 3: `undefined identifier 'println'`.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)

@@ -231,9 +231,8 @@ pub const Router = struct {
 
         const result = handler(self.allocator, arguments) catch |err| {
             // Build comprehensive error message
-            var buf: [512]u8 = undefined;
-            const msg = std.fmt.bufPrint(&buf, "Tool '{s}' failed: {s}", .{ name, @errorName(err) }) catch
-                std.fmt.bufPrint(buf[0..256], "Tool error: {s}", .{@errorName(err)}) catch "Tool error";
+            // Allocated, since the server reads it after this function returns.
+            const msg = std.fmt.allocPrint(self.allocator, "Tool '{s}' failed: {s}", .{ name, @errorName(err) }) catch "Tool error";
             return protocol.errorResponse(null, ErrorCode.internal_error, msg);
         };
 
@@ -278,9 +277,8 @@ pub const Router = struct {
 
         const result = handler(self.allocator, uri) catch |err| {
             // Build comprehensive error message with URI context
-            var buf: [512]u8 = undefined;
-            const msg = std.fmt.bufPrint(&buf, "Resource '{s}' failed: {s}", .{ uri, @errorName(err) }) catch
-                std.fmt.bufPrint(buf[0..256], "Resource error: {s}", .{@errorName(err)}) catch "Resource error";
+            // Allocated, since the server reads it after this function returns.
+            const msg = std.fmt.allocPrint(self.allocator, "Resource '{s}' failed: {s}", .{ uri, @errorName(err) }) catch "Resource error";
             return protocol.errorResponse(null, ErrorCode.internal_error, msg);
         };
 

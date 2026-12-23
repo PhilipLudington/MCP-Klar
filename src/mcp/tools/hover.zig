@@ -6,6 +6,7 @@
 const std = @import("std");
 const compat = @import("compat");
 const Allocator = std.mem.Allocator;
+const makeErrorResponse = @import("reply.zig").makeErrorResponse;
 const parser = @import("compiler").parser;
 const checker = @import("compiler").checker;
 const types = @import("compiler").types;
@@ -326,20 +327,6 @@ fn buildNoSymbolResponse(
     try data_obj.put(allocator, "line", .{ .integer = @intCast(line) });
     try data_obj.put(allocator, "column", .{ .integer = @intCast(column) });
     try outer.put(allocator, "data", .{ .object = data_obj });
-
-    return .{ .object = outer };
-}
-
-fn makeErrorResponse(allocator: Allocator, message: []const u8) !std.json.Value {
-    var content_arr = std.json.Array.init(allocator);
-    var content_obj = @as(std.json.ObjectMap, .empty);
-    try content_obj.put(allocator, "type", .{ .string = "text" });
-    try content_obj.put(allocator, "text", .{ .string = message });
-    try content_arr.append(.{ .object = content_obj });
-
-    var outer = @as(std.json.ObjectMap, .empty);
-    try outer.put(allocator, "content", .{ .array = content_arr });
-    try outer.put(allocator, "isError", .{ .bool = true });
 
     return .{ .object = outer };
 }
