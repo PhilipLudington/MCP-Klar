@@ -242,3 +242,27 @@
 **Actual:** Step 2: two errors, both `undefined type 'String'`. Step 3: `undefined identifier 'println'`.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+---
+
+## [ ] Bug MK-6NQK: A long source line with accented text makes the reply invalid JSON
+
+**Status:** Open
+
+**Deferred:** Phase 7 — Source line preview line
+
+**System:** source line preview — `getLinePreview` (`src/mcp/tools/definition.zig`, `src/mcp/tools/references.zig`)
+
+**Description:** `klar_definition` and `klar_references` show the source line of what they found, cut at 100 bytes. A character that takes more than one byte can sit across that cut. Half of it is then sent, which is not valid UTF-8.
+
+**Steps to reproduce:**
+1. Start `zig-out/bin/mcp-klar` and send `initialize`.
+2. Send `tools/call` for `klar_definition` with `file` `x.kl`, `line` 1, `column` 5 and `content` `let x = "…"`, where the string is 90 `a` followed by 20 `é`.
+
+**Expected:** A preview cut between two characters, in a reply that is valid JSON.
+
+**Actual:** The preview ends in a lone `0xC3` byte, so the reply is not valid JSON.
+
+**Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Found by:** /qa-review on fix/mk-pcze-tool-reply-lifetime, 2026-12-23 — code-reviewer; reviewer's evidence, not re-read.

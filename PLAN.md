@@ -82,6 +82,8 @@
 - [x] MK-YTJK Write integration tests for klar_check
 - [ ] MK-9M2J Test end-to-end with Claude Code
   Needs: MK-DEQH, MK-NPSA, MK-Q6RH, MK-HR4A and MK-JR8H.
+- [ ] MK-RDRG Source line preview — Bug MK-6NQK: `getLinePreview` in `src/mcp/tools/definition.zig` and `src/mcp/tools/references.zig` cuts a line at byte 100, which can split a character and make the reply invalid JSON. (found: qa-review 2026-12-23)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
 
 **Milestone: MVP - Claude can validate Klar code snippets**
 
