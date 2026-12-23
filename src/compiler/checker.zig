@@ -103,8 +103,9 @@ pub const Checker = struct {
     type_pool: TypePool,
     diagnostics: DiagnosticList,
 
-    /// Scope stack for nested scopes.
-    scopes: std.ArrayListUnmanaged(Scope),
+    /// Scope stack for nested scopes. Each scope is allocated on its own, because
+    /// its children point at it and the list moves its items when it grows.
+    scopes: std.ArrayListUnmanaged(*Scope),
 
     /// Current function return type (for checking return statements).
     current_return_type: TypeId,
@@ -134,9 +135,7 @@ pub const Checker = struct {
     }
 
     pub fn deinit(self: *Checker) void {
-        for (self.scopes.items) |*scope| {
-            scope.deinit(self.allocator);
-        }
+        while (self.scopes.items.len > 0) self.popScope();
         self.scopes.deinit(self.allocator);
         self.type_pool.deinit();
 
@@ -1462,24 +1461,22 @@ pub const Checker = struct {
     // === Scope Management ===
 
     fn pushScope(self: *Checker) CheckerError!void {
-        var new_scope = Scope.init();
-        if (self.scopes.items.len > 0) {
-            new_scope.parent = &self.scopes.items[self.scopes.items.len - 1];
-        }
+        const new_scope = try self.allocator.create(Scope);
+        errdefer self.allocator.destroy(new_scope);
+        new_scope.* = Scope.init();
+        new_scope.parent = self.currentScope();
         try self.scopes.append(self.allocator, new_scope);
     }
 
     fn popScope(self: *Checker) void {
-        if (self.scopes.items.len > 0) {
-            // Get mutable reference to last scope before removing
-            self.scopes.items[self.scopes.items.len - 1].deinit(self.allocator);
-            _ = self.scopes.pop();
-        }
+        const scope = self.scopes.pop() orelse return;
+        scope.deinit(self.allocator);
+        self.allocator.destroy(scope);
     }
 
     fn currentScope(self: *Checker) ?*Scope {
         if (self.scopes.items.len > 0) {
-            return &self.scopes.items[self.scopes.items.len - 1];
+            return self.scopes.items[self.scopes.items.len - 1];
         }
         return null;
     }
@@ -1889,4 +1886,41 @@ test "Type check: nested scopes" {
     defer result.tree.deinit();
 
     try std.testing.expect(!result.checker_inst.hasErrors());
+}
+
+test "Type check: names resolve through forty nested blocks (Bug MK-D8Y9)" {
+    const allocator = std.testing.allocator;
+    const depth = 40;
+    const cases = [_]struct { innermost: []const u8, expected_error: ?[]const u8 }{
+        // `f` is declared in the global scope and `a`, a bool, in the function's.
+        .{ .innermost = "f", .expected_error = null },
+        .{ .innermost = "a", .expected_error = null },
+        .{ .innermost = "-a", .expected_error = "negation requires numeric operand" },
+        // The nearest `a` wins: the loop's has no known type, so negating it is fine.
+        .{ .innermost = "for a in a {\n-a\n}", .expected_error = null },
+        .{ .innermost = "zz", .expected_error = "undefined identifier 'zz'" },
+    };
+
+    for (cases) |case| {
+        errdefer std.debug.print("innermost: {s}\n", .{case.innermost});
+        const source = try std.mem.concat(allocator, u8, &.{
+            "fn f(a: bool) {\n", "if true {\n" ** depth, case.innermost, "\n", "}\n" ** depth, "}\n",
+        });
+        defer allocator.free(source);
+
+        var result = try parseAndCheck(allocator, source);
+        defer result.checker_inst.deinit();
+        defer result.tree.deinit();
+
+        const diagnostics = result.checker_inst.getDiagnostics();
+        if (case.expected_error) |expected| {
+            try std.testing.expectEqual(@as(usize, 1), diagnostics.len);
+            try std.testing.expectEqualStrings(expected, diagnostics[0].message);
+        } else {
+            try std.testing.expectEqual(@as(usize, 0), diagnostics.len);
+        }
+
+        // Closed scopes are gone; only the global one is left.
+        try std.testing.expectEqual(@as(usize, 1), result.checker_inst.scopes.items.len);
+    }
 }

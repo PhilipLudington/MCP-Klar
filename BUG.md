@@ -122,9 +122,9 @@
 
 ---
 
-## [ ] Bug MK-D8Y9: Code nested six scopes deep crashes every tool that type-checks
+## [x] Bug MK-D8Y9: Code nested six scopes deep crashes every tool that type-checks
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** checker scope storage — `pushScope`, `popScope`, `Scope.lookup` (`src/compiler/checker.zig`)
 
@@ -139,6 +139,10 @@
 **Actual:** Panic `incorrect alignment` in the scope's hash map, exit by signal 6, no reply.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Fix:** `pushScope` allocates each scope on its own and the list holds pointers, so a parent stays where it is when the list grows (`src/compiler/checker.zig`).
+
+**Test:** `test/integration_test.zig`, "every tool answers for code nested six scopes deep (Bug MK-D8Y9)", and `src/compiler/checker.zig`, "Type check: names resolve through forty nested blocks (Bug MK-D8Y9)".
 
 ---
 
@@ -199,10 +203,11 @@
 **Steps to reproduce:**
 1. Start `zig-out/bin/mcp-klar` and send `initialize`.
 2. Send `tools/call` for `klar_check` with a file holding `fn add(a: i32, b: i32) -> i32 { return a + b }` and `fn main() -> i32 { return 0 }`, one statement per line.
+3. One function is enough: send `klar_check` with `fn f(a: bool)` holding `let x = 1` and then two `if a` blocks, the first with `let y = 2` and `y`, the second with `let y = 3` and `y`, one statement per line.
 
 **Expected:** 0 errors, as the installed `klar check` reports.
 
-**Actual:** `return type mismatch: expected void, found i32`. `~/Fun/Klar/examples/hello.kl` gets several such errors.
+**Actual:** `return type mismatch: expected void, found i32`. `~/Fun/Klar/examples/hello.kl` gets several such errors. Step 3 gives `redefinition of 'y'` (qa-review of MK-DEQH, 2026-12-23, reviewer's probe).
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
