@@ -16,28 +16,29 @@ const Checker = checker_mod.Checker;
 const Ast = ast_mod.Ast;
 
 /// Result of parsing or analyzing a document.
+///
+/// The AST and the checker live on the heap: the checker holds a pointer to the
+/// AST, so neither may move when this struct is returned or copied.
 pub const AnalysisResult = struct {
-    /// The parsed AST. Caller owns and must deinit.
+    allocator: Allocator,
+
+    /// The parsed AST. Valid until deinit.
     ast: *Ast,
 
-    /// The type checker with analysis results. Caller owns and must deinit.
-    /// May be null if only parsing was requested.
+    /// The type checker with analysis results. Valid until deinit.
+    /// Null if only parsing was requested.
     checker: ?*Checker,
 
     /// Whether this result came from cache (for monitoring).
     from_cache: bool,
 
-    // The internal storage for owned data when not from cache.
-    _owned_ast: ?Ast,
-    _owned_checker: ?Checker,
-
     pub fn deinit(self: *AnalysisResult) void {
-        if (self._owned_checker) |*c| {
+        if (self.checker) |c| {
             c.deinit();
+            self.allocator.destroy(c);
         }
-        if (self._owned_ast) |*a| {
-            a.deinit();
-        }
+        self.ast.deinit();
+        self.allocator.destroy(self.ast);
         self.* = undefined;
     }
 };
@@ -56,27 +57,27 @@ pub fn analyzeDocument(
     var p = Parser.init(allocator, content, 0);
     defer p.deinit();
 
-    var ast = try p.parse();
+    const ast = try allocator.create(Ast);
+    errdefer allocator.destroy(ast);
+    ast.* = try p.parse();
     errdefer ast.deinit();
 
     var result = AnalysisResult{
-        .ast = undefined,
+        .allocator = allocator,
+        .ast = ast,
         .checker = null,
         .from_cache = false,
-        ._owned_ast = ast,
-        ._owned_checker = null,
     };
 
-    result.ast = &result._owned_ast.?;
-
     if (include_checking) {
-        var checker = try Checker.init(allocator, result.ast);
+        const checker = try allocator.create(Checker);
+        errdefer allocator.destroy(checker);
+        checker.* = try Checker.init(allocator, ast);
         errdefer checker.deinit();
 
         try checker.check();
 
-        result._owned_checker = checker;
-        result.checker = &result._owned_checker.?;
+        result.checker = checker;
     }
 
     return result;
@@ -123,8 +124,7 @@ test "analyzeDocument parses valid code" {
     var result = try analyzeDocument(allocator, "test.kl", content, false);
     defer result.deinit();
 
-    // AST pointer should be valid (pointing to internal storage).
-    try std.testing.expect(result._owned_ast != null);
+    try std.testing.expect(result.ast.root != ast_mod.null_node);
     try std.testing.expect(result.checker == null);
     try std.testing.expect(!result.from_cache);
 }
@@ -136,7 +136,6 @@ test "analyzeDocument with type checking" {
     var result = try analyzeDocument(allocator, "test.kl", content, true);
     defer result.deinit();
 
-    try std.testing.expect(result._owned_ast != null);
     try std.testing.expect(result.checker != null);
     try std.testing.expect(!result.checker.?.hasErrors());
 }

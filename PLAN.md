@@ -2,6 +2,29 @@
 
 > Zig-based MCP server providing Klar language intelligence to Claude Code
 
+## Next Up
+
+**Blocks when:** Claude Code, the server's one client, would hit it through one of the server's tools or resources.
+
+- [x] MK-PCZE Tool reply lifetime — Bugs MK-6HXY, MK-WU4S, MK-SPTH: `klar_check` crashes the server on ordinary files, and replies carry garbage text, because results and replies point at memory that has already been released; `analyzeDocument` returns storage that stays valid, and a reply owns its strings. (crash; found 2026-12-23 trying MK-9M2J)
+  Error text covers every copy, all six tools and the router's two messages, not only `klar_check`'s. (rule: continue-plan § rule 4, Copies)
+  The checker's own dead scope pointers are a different code path, so they are Bug MK-D8Y9 with a line of its own. (rule: plan-format.md § Next Up, a line names a system)
+  Copied strings use the allocator the tool was given, like the rest of the reply; freeing whole replies is Debt MK-9M4Z. (builder's choice)
+  Verified by: the steps to reproduce in the three bug entries — answer key: their **Expected** lines, and `DESIGN.md` § Graceful Degradation
+  Reviewed: 2026-12-23 3e286a50 (gaps 3, Philip 0)
+- [ ] MK-DEQH Checker scope storage — Bug MK-D8Y9: code nested six scopes deep crashes every tool that type-checks, because scopes point at parents inside a list that moves when it grows. (crash; found 2026-12-23 reviewing MK-PCZE)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+- [ ] MK-NPSA stdio message reading — Bug MK-ZXD5: `readMessage` drops every message after the first in one read, so the client waits forever for the answer. (hang; found 2026-12-23 trying MK-9M2J)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+- [ ] MK-TA62 Message validation — Bug MK-BXAK: `handleMessage` in `src/mcp/server.zig` crashes on a message that is not an object, or whose method is not a string. (crash; found: qa-review 2026-12-23)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+- [ ] MK-Q6RH Parser node lists — Bug MK-YJS8: valid files with two or more functions get false errors, because a list of nodes is stored as a range of positions that also takes in the nodes nested between them. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 building MK-PCZE)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line, and the installed `klar check`
+- [ ] MK-HR4A Comment at the start of a file — Bug MK-68K9: a valid file that opens with a `//` comment gets false errors. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 building MK-PCZE)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line, and the installed `klar check`
+- [ ] MK-JR8H Checker built-ins — Bug MK-492H: the type `String` and the function `println` are reported as undefined. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 trying MK-9M2J)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** lines, and the installed `klar check`
+
 ## Phase 1: Project Setup ✅
 
 - [x] MK-2C89 Initialize Zig project with `build.zig` and `build.zig.zon`
@@ -60,6 +83,9 @@
 - [x] MK-PN3Y Handle `content` parameter for unsaved buffers
 - [x] MK-YTJK Write integration tests for klar_check
 - [ ] MK-9M2J Test end-to-end with Claude Code
+  Needs: MK-DEQH, MK-NPSA, MK-Q6RH, MK-HR4A and MK-JR8H.
+- [ ] MK-RDRG Source line preview — Bug MK-6NQK: `getLinePreview` in `src/mcp/tools/definition.zig` and `src/mcp/tools/references.zig` cuts a line at byte 100, which can split a character and make the reply invalid JSON. (found: qa-review 2026-12-23)
+  Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
 
 **Milestone: MVP - Claude can validate Klar code snippets**
 

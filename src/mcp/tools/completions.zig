@@ -7,6 +7,8 @@
 const std = @import("std");
 const compat = @import("compat");
 const Allocator = std.mem.Allocator;
+const makeErrorResponse = @import("reply.zig").makeErrorResponse;
+const makeReadErrorResponse = @import("reply.zig").makeReadErrorResponse;
 const parser = @import("compiler").parser;
 const checker = @import("compiler").checker;
 const types = @import("compiler").types;
@@ -86,9 +88,7 @@ pub fn execute(allocator: Allocator, params: ?std.json.Value) !std.json.Value {
     const source = if (content) |c| c else blk: {
         // Read from file
         const file_content = compat.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch |err| {
-            var buf: [256]u8 = undefined;
-            const msg = std.fmt.bufPrint(&buf, "Failed to read file '{s}': {s}", .{ file_path, @errorName(err) }) catch "Failed to read file";
-            return makeErrorResponse(allocator, msg);
+            return makeReadErrorResponse(allocator, file_path, err);
         };
         break :blk file_content;
     };
@@ -213,7 +213,9 @@ fn buildCompletionsResponse(
     try data_obj.put(allocator, "context", .{ .string = context_copy });
 
     if (result.receiver_type) |recv| {
-        try data_obj.put(allocator, "receiver_type", .{ .string = recv });
+        // The checker owns the name and is freed before the reply is sent.
+        const recv_copy = try allocator.dupe(u8, recv);
+        try data_obj.put(allocator, "receiver_type", .{ .string = recv_copy });
     } else {
         try data_obj.put(allocator, "receiver_type", .null);
     }
@@ -294,20 +296,6 @@ fn contextToString(context: CompletionContext) []const u8 {
         .statement => "statement",
         .unknown => "unknown",
     };
-}
-
-fn makeErrorResponse(allocator: Allocator, message: []const u8) !std.json.Value {
-    var content_arr = std.json.Array.init(allocator);
-    var content_obj = @as(std.json.ObjectMap, .empty);
-    try content_obj.put(allocator, "type", .{ .string = "text" });
-    try content_obj.put(allocator, "text", .{ .string = message });
-    try content_arr.append(.{ .object = content_obj });
-
-    var outer = @as(std.json.ObjectMap, .empty);
-    try outer.put(allocator, "content", .{ .array = content_arr });
-    try outer.put(allocator, "isError", .{ .bool = true });
-
-    return .{ .object = outer };
 }
 
 // === Tests ===

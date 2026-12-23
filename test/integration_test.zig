@@ -573,3 +573,212 @@ test "parser handles Self.Item associated type access" {
     // Should parse without errors
     try testing.expect(tree.errors.items.len == 0);
 }
+
+// ============================================================================
+// Tool Reply Lifetime Tests
+//
+// The server turns a reply into JSON after the tool has returned, so these
+// tests do the same: a reply must not point at anything the tool released.
+// ============================================================================
+
+const tools = mcp.tools;
+
+const ToolCase = struct { name: []const u8, handler: mcp.router.ToolHandler };
+
+const all_tools = [_]ToolCase{
+    .{ .name = "klar_check", .handler = tools.check.execute },
+    .{ .name = "klar_completions", .handler = tools.completions.execute },
+    .{ .name = "klar_definition", .handler = tools.definition.execute },
+    .{ .name = "klar_hover", .handler = tools.hover.execute },
+    .{ .name = "klar_references", .handler = tools.references.execute },
+    .{ .name = "klar_symbols", .handler = tools.symbols.execute },
+};
+
+/// Overwrites the stack that finished calls used, so that a reply still pointing
+/// there fails every time and not only when something else happens to reuse it.
+noinline fn overwriteReleasedStack() void {
+    var garbage: [64 * 1024]u8 = undefined;
+    @memset(&garbage, 0xAA);
+    std.mem.doNotOptimizeAway(&garbage);
+}
+
+/// Writes a reply as JSON and reads it back, as the server and client do.
+fn roundTrip(alloc: std.mem.Allocator, reply: std.json.Value) !std.json.Value {
+    overwriteReleasedStack();
+    const json = try utils.json.stringifyValue(alloc, reply);
+    try testing.expect(std.unicode.utf8ValidateSlice(json));
+    return (try std.json.parseFromSlice(std.json.Value, alloc, json, .{})).value;
+}
+
+fn replyText(reply: std.json.Value) []const u8 {
+    return reply.object.get("content").?.array.items[0].object.get("text").?.string;
+}
+
+/// Runs klar_check and returns the reply as the client receives it.
+fn checkFile(alloc: std.mem.Allocator, file: []const u8, content: ?[]const u8) !std.json.Value {
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = file });
+    if (content) |c| try params.put(alloc, "content", .{ .string = c });
+    return roundTrip(alloc, try tools.check.execute(alloc, .{ .object = params }));
+}
+
+/// Every structured message must be the one the text block shows on its line.
+fn expectMessagesMatchText(alloc: std.mem.Allocator, reply: std.json.Value) !void {
+    const diagnostics = reply.object.get("data").?.object.get("diagnostics").?.array.items;
+    try testing.expect(diagnostics.len > 0);
+    for (diagnostics) |diagnostic| {
+        const d = diagnostic.object;
+        const line = try std.fmt.allocPrint(alloc, "{s}:{d}:{d}: {s}: {s}\n", .{
+            d.get("file").?.string,
+            d.get("line").?.integer,
+            d.get("column").?.integer,
+            d.get("severity").?.string,
+            d.get("message").?.string,
+        });
+        try testing.expect(std.mem.indexOf(u8, replyText(reply), line) != null);
+    }
+}
+
+test "klar_check reports the undefined variable in the errors fixture (Bug MK-6HXY)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const reply = try checkFile(alloc, "test/fixtures/errors.kl", null);
+
+    const expected = "test/fixtures/errors.kl:10:5: error: undefined identifier 'unknown_variable'\n";
+    try testing.expect(std.mem.indexOf(u8, replyText(reply), expected) != null);
+}
+
+test "klar_check messages in data match the text for type errors (Bug MK-WU4S)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const reply = try checkFile(alloc, "x.kl", "fn main() -> i32 { return zz }");
+
+    try expectMessagesMatchText(alloc, reply);
+    const first = reply.object.get("data").?.object.get("diagnostics").?.array.items[0];
+    try testing.expectEqualStrings("undefined identifier 'zz'", first.object.get("message").?.string);
+}
+
+test "klar_check messages in data match the text for parse errors (Bug MK-WU4S)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    try expectMessagesMatchText(alloc, try checkFile(alloc, "x.kl", "fn f( {"));
+}
+
+test "every tool names the file it could not read (Bug MK-SPTH)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = "/nope/x.kl" });
+    try params.put(alloc, "line", .{ .integer = 1 });
+    try params.put(alloc, "column", .{ .integer = 1 });
+
+    for (all_tools) |tool| {
+        errdefer std.debug.print("tool: {s}\n", .{tool.name});
+        const reply = try roundTrip(alloc, try tool.handler(alloc, .{ .object = params }));
+        try testing.expect(reply.object.get("isError").?.bool);
+        try testing.expectEqualStrings("Failed to read file '/nope/x.kl': FileNotFound", replyText(reply));
+    }
+}
+
+test "every tool names a file with a long path it could not read (Bug MK-SPTH)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const long_path = "/nope/" ++ "a/" ** 150 ++ "x.kl";
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = long_path });
+    try params.put(alloc, "line", .{ .integer = 1 });
+    try params.put(alloc, "column", .{ .integer = 1 });
+
+    for (all_tools) |tool| {
+        errdefer std.debug.print("tool: {s}\n", .{tool.name});
+        const reply = try roundTrip(alloc, try tool.handler(alloc, .{ .object = params }));
+        try testing.expect(reply.object.get("isError").?.bool);
+        try testing.expectEqualStrings("Failed to read file '" ++ long_path ++ "': FileNotFound", replyText(reply));
+    }
+}
+
+test "klar_completions names the receiver type of a struct (Bug MK-WU4S)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var params: std.json.ObjectMap = .empty;
+    try params.put(alloc, "file", .{ .string = "x.kl" });
+    try params.put(alloc, "content", .{ .string = "struct Point { x: i32 }\nlet p: Point = Point { x: 1 }\np." });
+    try params.put(alloc, "line", .{ .integer = 3 });
+    try params.put(alloc, "column", .{ .integer = 3 });
+
+    const reply = try roundTrip(alloc, try tools.completions.execute(alloc, .{ .object = params }));
+    try testing.expectEqualStrings("Point", reply.object.get("data").?.object.get("receiver_type").?.string);
+}
+
+/// Dispatches a request whose params have the wrong shape and expects a refusal.
+fn expectInvalidParams(method: []const u8, params: std.json.Value) !void {
+    var router = Router.init(testing.allocator);
+    defer router.deinit();
+
+    const response = try router.dispatch(method, params);
+    try testing.expectEqual(mcp.protocol.ErrorCode.invalid_params, response.@"error".?.code);
+}
+
+test "router refuses tools/call params that are not an object" {
+    try expectInvalidParams("tools/call", .{ .integer = 1 });
+}
+
+test "router refuses a tool name that is not a string" {
+    var params: std.json.ObjectMap = .empty;
+    defer params.deinit(testing.allocator);
+    try params.put(testing.allocator, "name", .{ .integer = 1 });
+
+    try expectInvalidParams("tools/call", .{ .object = params });
+}
+
+test "router refuses resources/read params that are not an object" {
+    try expectInvalidParams("resources/read", .{ .integer = 1 });
+}
+
+fn failingTool(_: std.mem.Allocator, _: ?std.json.Value) anyerror!std.json.Value {
+    return error.Boom;
+}
+
+fn failingResource(_: std.mem.Allocator, _: []const u8) anyerror!std.json.Value {
+    return error.Boom;
+}
+
+test "router names the tool or resource that failed (Bug MK-SPTH)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var router = Router.init(alloc);
+    defer router.deinit();
+    try router.register("bad_tool", failingTool);
+    try router.registerResource(.{
+        .uri = "klar://bad",
+        .name = "bad",
+        .description = "Always fails",
+        .mime_type = "text/plain",
+    }, failingResource);
+
+    var call: std.json.ObjectMap = .empty;
+    try call.put(alloc, "name", .{ .string = "bad_tool" });
+    const tool_response = try router.dispatch("tools/call", .{ .object = call });
+    const tool_message = try roundTrip(alloc, .{ .string = tool_response.@"error".?.message });
+    try testing.expectEqualStrings("Tool 'bad_tool' failed: Boom", tool_message.string);
+
+    var read: std.json.ObjectMap = .empty;
+    try read.put(alloc, "uri", .{ .string = "klar://bad" });
+    const resource_response = try router.dispatch("resources/read", .{ .object = read });
+    const resource_message = try roundTrip(alloc, .{ .string = resource_response.@"error".?.message });
+    try testing.expectEqualStrings("Resource 'klar://bad' failed: Boom", resource_message.string);
+}

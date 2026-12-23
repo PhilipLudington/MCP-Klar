@@ -8,6 +8,8 @@
 const std = @import("std");
 const compat = @import("compat");
 const Allocator = std.mem.Allocator;
+const makeErrorResponse = @import("reply.zig").makeErrorResponse;
+const makeReadErrorResponse = @import("reply.zig").makeReadErrorResponse;
 const parser = @import("compiler").parser;
 const checker = @import("compiler").checker;
 const types = @import("compiler").types;
@@ -96,9 +98,7 @@ pub fn execute(allocator: Allocator, params: ?std.json.Value) !std.json.Value {
     const source = if (content) |c| c else blk: {
         // Read from file
         const file_content = compat.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch |err| {
-            var buf: [256]u8 = undefined;
-            const msg = std.fmt.bufPrint(&buf, "Failed to read file '{s}': {s}", .{ file_path, @errorName(err) }) catch "Failed to read file";
-            return makeErrorResponse(allocator, msg);
+            return makeReadErrorResponse(allocator, file_path, err);
         };
         break :blk file_content;
     };
@@ -337,20 +337,6 @@ fn buildSymbolsResponse(
     try data_obj.put(allocator, "symbols", .{ .array = symbols_arr });
 
     try outer.put(allocator, "data", .{ .object = data_obj });
-
-    return .{ .object = outer };
-}
-
-fn makeErrorResponse(allocator: Allocator, message: []const u8) !std.json.Value {
-    var content_arr = std.json.Array.init(allocator);
-    var content_obj = @as(std.json.ObjectMap, .empty);
-    try content_obj.put(allocator, "type", .{ .string = "text" });
-    try content_obj.put(allocator, "text", .{ .string = message });
-    try content_arr.append(.{ .object = content_obj });
-
-    var outer = @as(std.json.ObjectMap, .empty);
-    try outer.put(allocator, "content", .{ .array = content_arr });
-    try outer.put(allocator, "isError", .{ .bool = true });
 
     return .{ .object = outer };
 }

@@ -217,11 +217,17 @@ pub const Router = struct {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing params");
         };
 
-        const obj = p.object;
+        const obj = switch (p) {
+            .object => |o| o,
+            else => return protocol.errorResponse(null, ErrorCode.invalid_params, "Params must be an object"),
+        };
         const name_value = obj.get("name") orelse {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing tool name");
         };
-        const name = name_value.string;
+        const name = switch (name_value) {
+            .string => |s| s,
+            else => return protocol.errorResponse(null, ErrorCode.invalid_params, "Tool name must be a string"),
+        };
 
         const arguments = obj.get("arguments");
 
@@ -231,9 +237,8 @@ pub const Router = struct {
 
         const result = handler(self.allocator, arguments) catch |err| {
             // Build comprehensive error message
-            var buf: [512]u8 = undefined;
-            const msg = std.fmt.bufPrint(&buf, "Tool '{s}' failed: {s}", .{ name, @errorName(err) }) catch
-                std.fmt.bufPrint(buf[0..256], "Tool error: {s}", .{@errorName(err)}) catch "Tool error";
+            // Allocated, since the server reads it after this function returns.
+            const msg = std.fmt.allocPrint(self.allocator, "Tool '{s}' failed: {s}", .{ name, @errorName(err) }) catch "Tool error";
             return protocol.errorResponse(null, ErrorCode.internal_error, msg);
         };
 
@@ -263,7 +268,10 @@ pub const Router = struct {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing params");
         };
 
-        const obj = p.object;
+        const obj = switch (p) {
+            .object => |o| o,
+            else => return protocol.errorResponse(null, ErrorCode.invalid_params, "Params must be an object"),
+        };
         const uri_value = obj.get("uri") orelse {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing resource URI");
         };
@@ -278,9 +286,8 @@ pub const Router = struct {
 
         const result = handler(self.allocator, uri) catch |err| {
             // Build comprehensive error message with URI context
-            var buf: [512]u8 = undefined;
-            const msg = std.fmt.bufPrint(&buf, "Resource '{s}' failed: {s}", .{ uri, @errorName(err) }) catch
-                std.fmt.bufPrint(buf[0..256], "Resource error: {s}", .{@errorName(err)}) catch "Resource error";
+            // Allocated, since the server reads it after this function returns.
+            const msg = std.fmt.allocPrint(self.allocator, "Resource '{s}' failed: {s}", .{ uri, @errorName(err) }) catch "Resource error";
             return protocol.errorResponse(null, ErrorCode.internal_error, msg);
         };
 
