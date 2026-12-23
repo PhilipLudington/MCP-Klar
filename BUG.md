@@ -1,9 +1,11 @@
 # Project Bugs
 <!-- format: bug 1 -->
 
-## [ ] Bug MK-ED24: README install steps clone from a placeholder address
+## [x] Bug MK-ED24: README install steps clone from a placeholder address
 
-**Status:** Open
+**Status:** Fixed
+
+**Reviewed:** 2026-12-23 1b9cf54f (gaps 0, Philip 0)
 
 **System:** README install steps — `README.md` § Building from Source
 
@@ -18,3 +20,7 @@
 **Actual:** The command names an address that returned 404 on 2026-12-23, so the clone fails.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Fix:** The clone command names `https://github.com/PhilipLudington/MCP-Klar.git` (`README.md:25`).
+
+**Test:** none — the defect is one line of README text, which no test reads; the corrected command was run by hand on 2026-12-23 and cloned the repository.
