@@ -266,3 +266,25 @@
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
 **Found by:** /qa-review on fix/mk-pcze-tool-reply-lifetime, 2026-12-23 — code-reviewer; reviewer's evidence, not re-read.
+
+---
+
+## [ ] Bug MK-BXAK: A message of the wrong shape crashes the server
+
+**Status:** Open
+
+**System:** message validation — `Server.handleMessage` (`src/mcp/server.zig`)
+
+**Description:** `handleMessage` takes the message to be a JSON object and its `method` to be a string without checking either. Any other shape stops the server. Claude Code is not known to send one.
+
+**Steps to reproduce:**
+1. Start `zig-out/bin/mcp-klar`.
+2. Send the line `[1]`, or `{"jsonrpc":"2.0","id":1,"method":1}`.
+
+**Expected:** An error reply with code -32600 (invalid request), and the server still running (`DESIGN.md` § Graceful Degradation: "The server should never crash").
+
+**Actual:** Panic `access of union field 'object' while field 'array' is active` (or `'string'` while `'integer'`), exit by signal 6, no reply.
+
+**Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Found by:** /qa-review fix-check on fix/mk-pcze-tool-reply-lifetime, 2026-12-23 — code-reviewer; verified by reading `src/mcp/server.zig:141`.
