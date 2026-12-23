@@ -4,147 +4,147 @@
 
 ## Phase 1: Project Setup ✅
 
-- [x] Initialize Zig project with `build.zig` and `build.zig.zon`
-- [x] Create directory structure (`src/mcp/`, `src/compiler/`, `src/analysis/`, `src/utils/`, `test/`)
-- [x] Set up test infrastructure with `zig build test`
-- [x] Create `.gitstat.json` with test and build configuration
-- [x] Create wrapper scripts (`build.sh`, `run-tests.sh`)
+- [x] MK-2C89 Initialize Zig project with `build.zig` and `build.zig.zon`
+- [x] MK-ASSD Create directory structure (`src/mcp/`, `src/compiler/`, `src/analysis/`, `src/utils/`, `test/`)
+- [x] MK-6YAT Set up test infrastructure with `zig build test`
+- [x] MK-Z86H Create `.gitstat.json` with test and build configuration
+- [x] MK-2J36 Create wrapper scripts (`build.sh`, `run-tests.sh`)
 
 ## Phase 2: Core Utilities ✅
 
-- [x] Implement `src/utils/position.zig` (Position, Span structs)
-- [x] Implement `src/utils/diagnostic.zig` (Diagnostic, Severity, Hint types)
-- [x] Implement `src/utils/json.zig` (JSON serialization/deserialization)
-- [x] Write unit tests for utilities
+- [x] MK-2ZV7 Implement `src/utils/position.zig` (Position, Span structs)
+- [x] MK-2B4J Implement `src/utils/diagnostic.zig` (Diagnostic, Severity, Hint types)
+- [x] MK-YJZW Implement `src/utils/json.zig` (JSON serialization/deserialization)
+- [x] MK-DVBX Write unit tests for utilities
 
 ## Phase 3: MCP Protocol Layer ✅
 
-- [x] Implement `src/mcp/protocol.zig` (JSON-RPC 2.0 request/response types)
-- [x] Implement `src/mcp/transport.zig` (stdio read/write handling)
-- [x] Implement `src/mcp/router.zig` (tool dispatch and parameter validation)
-- [x] Implement `src/mcp/server.zig` (main loop, lifecycle, initialization)
-- [x] Write MCP protocol integration tests
+- [x] MK-GJW4 Implement `src/mcp/protocol.zig` (JSON-RPC 2.0 request/response types)
+- [x] MK-SFUN Implement `src/mcp/transport.zig` (stdio read/write handling)
+- [x] MK-QHFY Implement `src/mcp/router.zig` (tool dispatch and parameter validation)
+- [x] MK-G7P2 Implement `src/mcp/server.zig` (main loop, lifecycle, initialization)
+- [x] MK-NPFQ Write MCP protocol integration tests
 
 ## Phase 4: Compiler Frontend - Lexer ✅
 
-- [x] Define `src/compiler/token.zig` (token types for Klar language)
-- [x] Implement `src/compiler/lexer.zig` (tokenization with position tracking)
-- [x] Handle string literals, numbers, identifiers, keywords, operators
-- [x] Write comprehensive lexer tests
+- [x] MK-XWTC Define `src/compiler/token.zig` (token types for Klar language)
+- [x] MK-QSXQ Implement `src/compiler/lexer.zig` (tokenization with position tracking)
+- [x] MK-9QDX Handle string literals, numbers, identifiers, keywords, operators
+- [x] MK-M95U Write comprehensive lexer tests
 
 ## Phase 5: Compiler Frontend - Parser ✅
 
-- [x] Define `src/compiler/ast.zig` (AST node types)
-- [x] Implement `src/compiler/parser.zig` - expression parsing
-- [x] Implement statement parsing (let, return, if, while, for)
-- [x] Implement declaration parsing (fn, struct, enum, trait, type alias)
-- [x] Implement module/import parsing
-- [x] Write parser tests with fixture files
+- [x] MK-8YQE Define `src/compiler/ast.zig` (AST node types)
+- [x] MK-4JZW Implement `src/compiler/parser.zig` - expression parsing
+- [x] MK-HWMQ Implement statement parsing (let, return, if, while, for)
+- [x] MK-7B32 Implement declaration parsing (fn, struct, enum, trait, type alias)
+- [x] MK-88HU Implement module/import parsing
+- [x] MK-MSVU Write parser tests with fixture files
 
 ## Phase 6: Compiler Frontend - Type Checker ✅
 
-- [x] Define `src/compiler/types.zig` (type representation)
-- [x] Implement `src/compiler/checker.zig` - basic type checking
-- [x] Implement type inference for variables
-- [x] Implement function signature checking
-- [x] Implement struct/enum type checking
-- [x] Implement generic type handling
-- [x] Collect diagnostics during type checking
-- [x] Write type checker tests
+- [x] MK-UMBV Define `src/compiler/types.zig` (type representation)
+- [x] MK-M574 Implement `src/compiler/checker.zig` - basic type checking
+- [x] MK-3MN7 Implement type inference for variables
+- [x] MK-W9DA Implement function signature checking
+- [x] MK-TPBX Implement struct/enum type checking
+- [x] MK-TREW Implement generic type handling
+- [x] MK-CEU4 Collect diagnostics during type checking
+- [x] MK-PSAH Write type checker tests
 
 ## Phase 7: klar_check Tool (MVP) ✅
 
-- [x] Implement `src/mcp/tools/check.zig`
-- [x] Parse file and run type checker
-- [x] Format diagnostics as JSON response
-- [x] Handle `content` parameter for unsaved buffers
-- [x] Write integration tests for klar_check
-- [ ] Test end-to-end with Claude Code
+- [x] MK-TUAP Implement `src/mcp/tools/check.zig`
+- [x] MK-N2EK Parse file and run type checker
+- [x] MK-X4CD Format diagnostics as JSON response
+- [x] MK-PN3Y Handle `content` parameter for unsaved buffers
+- [x] MK-YTJK Write integration tests for klar_check
+- [ ] MK-9M2J Test end-to-end with Claude Code
 
 **Milestone: MVP - Claude can validate Klar code snippets**
 
 ## Phase 8: Symbol Table & Analysis ✅
 
-- [x] Implement `src/analysis/symbols.zig` (Symbol, TypeInfo structs)
-- [x] Build symbol table during type checking
-- [x] Map positions to symbols
-- [x] Track definition locations
-- [x] Support nested scopes
-- [x] Write symbol table tests
+- [x] MK-5NTW Implement `src/analysis/symbols.zig` (Symbol, TypeInfo structs)
+- [x] MK-NQGF Build symbol table during type checking
+- [x] MK-RKWB Map positions to symbols
+- [x] MK-EUF6 Track definition locations
+- [x] MK-N2NH Support nested scopes
+- [x] MK-GMY6 Write symbol table tests
 
 ## Phase 9: klar_hover Tool ✅
 
-- [x] Implement `src/mcp/tools/hover.zig`
-- [x] Look up symbol at position
-- [x] Return type, kind, documentation, definition location
-- [x] Handle edge cases (invalid position, no symbol)
-- [x] Write hover tool tests
+- [x] MK-758K Implement `src/mcp/tools/hover.zig`
+- [x] MK-356R Look up symbol at position
+- [x] MK-DJYK Return type, kind, documentation, definition location
+- [x] MK-HC2S Handle edge cases (invalid position, no symbol)
+- [x] MK-CPFV Write hover tool tests
 
 ## Phase 10: klar_goto_definition Tool ✅
 
-- [x] Implement `src/mcp/tools/definition.zig`
-- [x] Find symbol at position
-- [x] Return definition file, line, column, kind, preview
-- [x] Handle multi-definition cases (e.g., trait methods)
-- [x] Write go-to-definition tests
+- [x] MK-WFK2 Implement `src/mcp/tools/definition.zig`
+- [x] MK-TMPY Find symbol at position
+- [x] MK-VD3B Return definition file, line, column, kind, preview
+- [x] MK-87H7 Handle multi-definition cases (e.g., trait methods)
+- [x] MK-7JP9 Write go-to-definition tests
 
 **Milestone: Phase 2 Complete - Claude can explore existing Klar code**
 
 ## Phase 11: Reference Index ✅
 
-- [x] Implement `src/analysis/references.zig`
-- [x] Track all usages during analysis
-- [x] Index by symbol ID
-- [x] Support incremental updates
-- [x] Write reference index tests
+- [x] MK-WJZ4 Implement `src/analysis/references.zig`
+- [x] MK-NCMM Track all usages during analysis
+- [x] MK-TXS2 Index by symbol ID
+- [x] MK-6RQS Support incremental updates
+- [x] MK-FU7U Write reference index tests
 
 ## Phase 12: klar_references Tool ✅
 
-- [x] Implement `src/mcp/tools/references.zig`
-- [x] Find all usages of symbol at position
-- [x] Return file, line, column, context for each reference
-- [x] Support `include_definition` parameter
-- [x] Write references tool tests
+- [x] MK-DG4J Implement `src/mcp/tools/references.zig`
+- [x] MK-M5KP Find all usages of symbol at position
+- [x] MK-43H5 Return file, line, column, context for each reference
+- [x] MK-NAW2 Support `include_definition` parameter
+- [x] MK-SQSS Write references tool tests
 
 ## Phase 13: klar_symbols Tool ✅
 
-- [x] Implement `src/mcp/tools/symbols.zig`
-- [x] List all symbols in a file
-- [x] Support `kind` filter parameter
-- [x] Include nested children (fields, variants)
-- [x] Return visibility and type info
-- [x] Write symbols tool tests
+- [x] MK-AZ4F Implement `src/mcp/tools/symbols.zig`
+- [x] MK-3XDM List all symbols in a file
+- [x] MK-CJK6 Support `kind` filter parameter
+- [x] MK-J749 Include nested children (fields, variants)
+- [x] MK-95NV Return visibility and type info
+- [x] MK-QKK8 Write symbols tool tests
 
 **Milestone: Phase 3 Complete - Claude can understand code structure**
 
 ## Phase 14: Completion Engine ✅
 
-- [x] Implement `src/analysis/completion.zig`
-- [x] Analyze completion context (after `.`, in type position, etc.)
-- [x] Filter completions by accessibility
-- [x] Sort by relevance/likelihood
-- [x] Support method completions on receiver types
-- [x] Support field completions for structs
-- [x] Support keyword completions
-- [x] Write completion engine tests
+- [x] MK-ZQNV Implement `src/analysis/completion.zig`
+- [x] MK-XHP9 Analyze completion context (after `.`, in type position, etc.)
+- [x] MK-BFZA Filter completions by accessibility
+- [x] MK-CA7K Sort by relevance/likelihood
+- [x] MK-S4F6 Support method completions on receiver types
+- [x] MK-2PRR Support field completions for structs
+- [x] MK-9K4E Support keyword completions
+- [x] MK-ZZZ5 Write completion engine tests
 
 ## Phase 15: klar_completions Tool ✅
 
-- [x] Implement `src/mcp/tools/completions.zig`
-- [x] Generate suggestions at position
-- [x] Include type info, documentation, insert_text
-- [x] Return context info (receiver_type, trigger)
-- [x] Write completions tool tests
+- [x] MK-BMSQ Implement `src/mcp/tools/completions.zig`
+- [x] MK-K2RD Generate suggestions at position
+- [x] MK-PY2Q Include type info, documentation, insert_text
+- [x] MK-CZQY Return context info (receiver_type, trigger)
+- [x] MK-T6QD Write completions tool tests
 
 **Milestone: Phase 4 Complete - Claude can suggest valid code**
 
 ## Phase 16: Document Cache ✅
 
-- [x] Implement document cache in server (`src/analysis/cache.zig`)
-- [x] Store file contents and parsed ASTs (CacheEntry with content hash)
-- [x] Invalidate on file changes (hash-based invalidation)
-- [x] Cache analysis results (AST and Checker stored per entry)
-- [x] Measure and optimize performance (CacheStats with hit rate tracking)
+- [x] MK-87JB Implement document cache in server (`src/analysis/cache.zig`)
+- [x] MK-N4NU Store file contents and parsed ASTs (CacheEntry with content hash)
+- [x] MK-2T2G Invalidate on file changes (hash-based invalidation)
+- [x] MK-DZFE Cache analysis results (AST and Checker stored per entry)
+- [x] MK-NSUC Measure and optimize performance (CacheStats with hit rate tracking)
 
 **Implementation notes:**
 - `DocumentCache` stores parsed ASTs and type-checked results keyed by content hash
@@ -157,10 +157,10 @@
 
 ## Phase 17: MCP Resources ✅
 
-- [x] Implement `klar://std/docs` resource for standard library docs
-- [x] Implement `klar://project/structure` resource for project tree
-- [x] Register resources in MCP initialization
-- [x] Write resource tests
+- [x] MK-F4EW Implement `klar://std/docs` resource for standard library docs
+- [x] MK-6EHG Implement `klar://project/structure` resource for project tree
+- [x] MK-QNW8 Register resources in MCP initialization
+- [x] MK-S332 Write resource tests
 
 **Implementation notes:**
 - Added `ResourceHandler` type and `registerResource()` method to Router
@@ -171,12 +171,12 @@
 
 ## Phase 18: Configuration & Polish ✅
 
-- [x] Implement `klar.json` project configuration parsing
-- [x] Support `KLAR_STD_PATH` environment variable
-- [x] Implement graceful error handling (never crash)
-- [x] Add comprehensive error messages
-- [x] Write end-to-end integration tests
-- [x] Document installation in README
+- [x] MK-RH4G Implement `klar.json` project configuration parsing
+- [x] MK-2N9W Support `KLAR_STD_PATH` environment variable
+- [x] MK-MA86 Implement graceful error handling (never crash)
+- [x] MK-CXD2 Add comprehensive error messages
+- [x] MK-8PGP Write end-to-end integration tests
+- [x] MK-5F2U Document installation in README
 
 **Implementation notes:**
 - Created `src/config.zig` with `RuntimeConfig` struct for runtime configuration
@@ -189,11 +189,11 @@
 
 ## Phase 19: Standard Library ✅
 
-- [x] Create `std/` directory structure
-- [x] Implement core types (String, List, Option, Result)
-- [x] Implement basic I/O primitives
-- [x] Write standard library documentation
-- [x] Test standard library type resolution
+- [x] MK-DCB7 Create `std/` directory structure
+- [x] MK-D7J9 Implement core types (String, List, Option, Result)
+- [x] MK-XTXP Implement basic I/O primitives
+- [x] MK-E37X Write standard library documentation
+- [x] MK-Y54W Test standard library type resolution
 
 **Implementation notes:**
 - Created `std/` directory with modular structure
