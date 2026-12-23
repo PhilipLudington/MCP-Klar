@@ -122,9 +122,9 @@
 
 ---
 
-## [ ] Bug MK-D8Y9: Code nested six scopes deep crashes every tool that type-checks
+## [x] Bug MK-D8Y9: Code nested six scopes deep crashes every tool that type-checks
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** checker scope storage — `pushScope`, `popScope`, `Scope.lookup` (`src/compiler/checker.zig`)
 
@@ -139,6 +139,10 @@
 **Actual:** Panic `incorrect alignment` in the scope's hash map, exit by signal 6, no reply.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Fix:** `pushScope` allocates each scope on its own and the list holds pointers, so a parent stays where it is when the list grows (`src/compiler/checker.zig`).
+
+**Test:** `test/integration_test.zig`, "every tool answers for code nested six scopes deep (Bug MK-D8Y9)", and `src/compiler/checker.zig`, "Type check: names resolve through forty nested blocks (Bug MK-D8Y9)".
 
 ---
 

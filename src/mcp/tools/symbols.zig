@@ -168,7 +168,7 @@ fn buildSymbolsResponse(
 
     // Get the global scope (first scope)
     if (checker_inst.scopes.items.len > 0) {
-        const global_scope = &checker_inst.scopes.items[0];
+        const global_scope = checker_inst.scopes.items[0];
         var iter = global_scope.symbols.iterator();
 
         while (iter.next()) |entry| {
