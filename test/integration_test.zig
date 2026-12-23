@@ -9,6 +9,7 @@ const testing = std.testing;
 const mcp = @import("mcp");
 const config = @import("config");
 const utils = @import("utils");
+const compat = @import("compat");
 
 const Server = mcp.Server;
 const RuntimeConfig = config.RuntimeConfig;
@@ -781,4 +782,82 @@ test "router names the tool or resource that failed (Bug MK-SPTH)" {
     const resource_response = try router.dispatch("resources/read", .{ .object = read });
     const resource_message = try roundTrip(alloc, .{ .string = resource_response.@"error".?.message });
     try testing.expectEqualStrings("Resource 'klar://bad' failed: Boom", resource_message.string);
+}
+
+// ============================================================================
+// Stdio Message Reading Tests
+// ============================================================================
+
+/// A pipe already holding `bytes`, with its write end closed.
+/// `bytes` must fit in the pipe, since nothing reads while it is filled.
+/// Caller closes the returned file.
+fn inputPipe(bytes: []const u8) !compat.File {
+    var fds: [2]std.posix.fd_t = undefined;
+    if (std.c.pipe(&fds) != 0) return error.PipeFailed;
+    const write_end = compat.File{ .handle = fds[1] };
+    defer write_end.close();
+    const read_end = compat.File{ .handle = fds[0] };
+    errdefer read_end.close();
+    try write_end.writeAll(bytes);
+    return read_end;
+}
+
+test "server answers every request that arrives in one write, in order (Bug MK-ZXD5)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const input = try inputPipe(
+        \\{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
+        \\{"jsonrpc":"2.0","method":"notifications/initialized"}
+        \\{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+        \\
+    );
+    defer input.close();
+
+    var fds: [2]std.posix.fd_t = undefined;
+    if (std.c.pipe(&fds) != 0) return error.PipeFailed;
+    const replies = compat.File{ .handle = fds[0] };
+    defer replies.close();
+    const output = compat.File{ .handle = fds[1] };
+
+    {
+        defer output.close();
+        var runtime_config = try RuntimeConfig.init(alloc);
+        defer runtime_config.deinit();
+        var server = try Server.init(alloc, &runtime_config);
+        defer server.deinit();
+        server.transport = mcp.transport.StdioTransport.initWithFiles(alloc, input, output);
+        try server.run();
+    }
+
+    // Only replies with an id answer a request; the notification has none.
+    var answered: std.ArrayListUnmanaged(i64) = .empty;
+    const reply_text = try replies.readToEndAlloc(alloc, 1024 * 1024);
+    var lines = std.mem.tokenizeScalar(u8, reply_text, '\n');
+    while (lines.next()) |line| {
+        const reply = try std.json.parseFromSliceLeaky(std.json.Value, alloc, line, .{});
+        const id = reply.object.get("id") orelse continue;
+        if (id != .integer) continue;
+        try testing.expect(reply.object.get("result") != null);
+        try answered.append(alloc, id.integer);
+    }
+    try testing.expectEqualSlices(i64, &.{ 1, 2 }, answered.items);
+}
+
+test "transport returns every message whole when reads split them (Bug MK-ZXD5)" {
+    // The first message is longer than one read, so the second read holds its
+    // end, a blank line and both later messages. The last has no newline.
+    const long_message = "a" ** 5000;
+    const input = try inputPipe(long_message ++ "\n\nsecond\nlast");
+    defer input.close();
+
+    var stdio = mcp.transport.StdioTransport.initWithFiles(testing.allocator, input, input);
+    defer stdio.deinit();
+
+    for ([_][]const u8{ long_message, "second", "last" }) |expected| {
+        const message = try stdio.readMessage() orelse return error.TestUnexpectedResult;
+        try testing.expectEqualStrings(expected, message);
+    }
+    try testing.expectEqual(@as(?[]const u8, null), try stdio.readMessage());
 }
