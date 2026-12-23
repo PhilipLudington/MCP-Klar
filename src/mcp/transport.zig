@@ -13,6 +13,10 @@ pub const StdioTransport = struct {
     stdout: compat.File,
     line_buffer: std.ArrayListUnmanaged(u8),
     read_buffer: [4096]u8,
+    /// The bytes of `read_buffer` that are read but not yet part of a returned
+    /// message are `read_buffer[unread_start..unread_end]`.
+    unread_start: usize,
+    unread_end: usize,
 
     pub fn init(allocator: Allocator) StdioTransport {
         return .{
@@ -21,6 +25,8 @@ pub const StdioTransport = struct {
             .stdout = compat.File{ .handle = std.posix.STDOUT_FILENO },
             .line_buffer = .empty,
             .read_buffer = undefined,
+            .unread_start = 0,
+            .unread_end = 0,
         };
     }
 
@@ -31,6 +37,8 @@ pub const StdioTransport = struct {
             .stdout = stdout,
             .line_buffer = .empty,
             .read_buffer = undefined,
+            .unread_start = 0,
+            .unread_end = 0,
         };
     }
 
@@ -38,13 +46,23 @@ pub const StdioTransport = struct {
         self.line_buffer.deinit(self.allocator);
     }
 
-    /// Reads a JSON message from stdin.
-    /// Returns null on EOF.
+    /// Reads the next JSON message from stdin, one line, skipping blank lines.
+    /// Bytes after its newline are kept for the next call.
+    /// Returns null on EOF. The message is valid until the next call.
     pub fn readMessage(self: *StdioTransport) !?[]const u8 {
         self.line_buffer.clearRetainingCapacity();
 
-        // Read byte by byte until newline
         while (true) {
+            while (self.unread_start < self.unread_end) {
+                const byte = self.read_buffer[self.unread_start];
+                self.unread_start += 1;
+                if (byte == '\n') {
+                    if (self.line_buffer.items.len == 0) continue;
+                    return self.line_buffer.items;
+                }
+                try self.line_buffer.append(self.allocator, byte);
+            }
+
             const bytes_read = self.stdin.read(&self.read_buffer) catch |err| {
                 if (err == error.WouldBlock) continue;
                 return err;
@@ -56,13 +74,8 @@ pub const StdioTransport = struct {
                 return self.line_buffer.items;
             }
 
-            for (self.read_buffer[0..bytes_read]) |byte| {
-                if (byte == '\n') {
-                    if (self.line_buffer.items.len == 0) continue;
-                    return self.line_buffer.items;
-                }
-                try self.line_buffer.append(self.allocator, byte);
-            }
+            self.unread_start = 0;
+            self.unread_end = bytes_read;
         }
     }
 

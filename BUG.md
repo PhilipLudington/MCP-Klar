@@ -142,9 +142,9 @@
 
 ---
 
-## [ ] Bug MK-ZXD5: Messages that arrive together are dropped after the first
+## [x] Bug MK-ZXD5: Messages that arrive together are dropped after the first
 
-**Status:** Open
+**Status:** Fixed
 
 **System:** stdio message reading — `StdioTransport.readMessage` (`src/mcp/transport.zig`)
 
@@ -159,6 +159,10 @@
 **Actual:** Only `initialize` is answered; `tools/list` never is.
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
+
+**Fix:** `readMessage` keeps the bytes after a message's newline and uses them up before it reads again (`src/mcp/transport.zig`).
+
+**Test:** `test/integration_test.zig`, "server answers every request that arrives in one write, in order (Bug MK-ZXD5)" and "transport returns every message whole when reads split them (Bug MK-ZXD5)".
 
 ---
 
