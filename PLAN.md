@@ -20,7 +20,10 @@
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
   Reviewed: 2026-12-23 7cd4b06b (gaps 0, Philip 0)
 - [ ] MK-TA62 Message validation — Bug MK-BXAK: `handleMessage` in `src/mcp/server.zig` crashes on a message that is not an object, or whose method is not a string. (crash; found: qa-review 2026-12-23)
+  The error reply carries the request's `id` whenever the message has one the server can read, "Missing method" included; otherwise `null`. (rule: DESIGN.md § Transport, JSON-RPC 2.0 § 5 "Response object")
+  The two new messages follow the wording of the existing ones, "Missing method" and "Params must be an object". (builder's choice)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
+  Reviewed: 2026-12-23 2357b1d9 (gaps 2, Philip 0)
 - [ ] MK-4ART Server main loop — Bug MK-9CQ7: `Server.run` in `src/mcp/server.zig` retries a failing input forever, using a full core and flooding the log. (hang; found: qa-review 2026-12-23)
   Verified by: the steps to reproduce in the bug entry — answer key: its **Expected** line
 - [ ] MK-Q6RH Parser node lists — Bug MK-YJS8: valid files with two or more functions get false errors, because a list of nodes is stored as a range of positions that also takes in the nodes nested between them. (blocks Phase 7: Claude can validate Klar code snippets; found 2026-12-23 building MK-PCZE)

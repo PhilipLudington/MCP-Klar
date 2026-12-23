@@ -836,23 +836,16 @@ fn inputPipe(bytes: []const u8) !compat.File {
     return read_end;
 }
 
-test "server answers every request that arrives in one write, in order (Bug MK-ZXD5)" {
-    var arena = std.heap.ArenaAllocator.init(testing.allocator);
-    defer arena.deinit();
-    const alloc = arena.allocator();
-
-    const input = try inputPipe(
-        \\{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
-        \\{"jsonrpc":"2.0","method":"notifications/initialized"}
-        \\{"jsonrpc":"2.0","id":2,"method":"tools/list"}
-        \\
-    );
+/// Runs a server on `alloc` over `input_text` until its input ends, and returns
+/// its replies in order. The replies are allocated in `arena`.
+fn serverReplies(alloc: std.mem.Allocator, arena: std.mem.Allocator, input_text: []const u8) ![]std.json.Value {
+    const input = try inputPipe(input_text);
     defer input.close();
 
     var fds: [2]std.posix.fd_t = undefined;
     if (std.c.pipe(&fds) != 0) return error.PipeFailed;
-    const replies = compat.File{ .handle = fds[0] };
-    defer replies.close();
+    const reply_pipe = compat.File{ .handle = fds[0] };
+    defer reply_pipe.close();
     const output = compat.File{ .handle = fds[1] };
 
     {
@@ -865,12 +858,30 @@ test "server answers every request that arrives in one write, in order (Bug MK-Z
         try server.run();
     }
 
-    // Only replies with an id answer a request; the notification has none.
-    var answered: std.ArrayListUnmanaged(i64) = .empty;
-    const reply_text = try replies.readToEndAlloc(alloc, 1024 * 1024);
+    var replies: std.ArrayListUnmanaged(std.json.Value) = .empty;
+    const reply_text = try reply_pipe.readToEndAlloc(arena, 1024 * 1024);
     var lines = std.mem.tokenizeScalar(u8, reply_text, '\n');
     while (lines.next()) |line| {
-        const reply = try std.json.parseFromSliceLeaky(std.json.Value, alloc, line, .{});
+        try replies.append(arena, try std.json.parseFromSliceLeaky(std.json.Value, arena, line, .{}));
+    }
+    return replies.items;
+}
+
+test "server answers every request that arrives in one write, in order (Bug MK-ZXD5)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const replies = try serverReplies(alloc, alloc,
+        \\{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
+        \\{"jsonrpc":"2.0","method":"notifications/initialized"}
+        \\{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+        \\
+    );
+
+    // Only replies with an id answer a request; the notification has none.
+    var answered: std.ArrayListUnmanaged(i64) = .empty;
+    for (replies) |reply| {
         const id = reply.object.get("id") orelse continue;
         if (id != .integer) continue;
         try testing.expect(reply.object.get("result") != null);
@@ -894,4 +905,46 @@ test "transport returns every message whole when reads split them (Bug MK-ZXD5)"
         try testing.expectEqualStrings(expected, message);
     }
     try testing.expectEqual(@as(?[]const u8, null), try stdio.readMessage());
+}
+
+// ============================================================================
+// Message Validation Tests
+// ============================================================================
+
+test "server refuses a message of the wrong shape and keeps running (Bug MK-BXAK)" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    // `id` is the id the reply must carry, as JSON text.
+    const cases = [_]struct { message: []const u8, id: []const u8 }{
+        .{ .message = "[1]", .id = "null" },
+        .{ .message = "1", .id = "null" },
+        .{ .message = "\"tools/list\"", .id = "null" },
+        .{ .message = "null", .id = "null" },
+        .{ .message = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":1}", .id = "1" },
+        .{ .message = "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"method\":null}", .id = "\"a\"" },
+        .{ .message = "{\"jsonrpc\":\"2.0\",\"method\":[]}", .id = "null" },
+        .{ .message = "{\"jsonrpc\":\"2.0\",\"id\":3}", .id = "3" },
+    };
+
+    // A valid request behind each one shows the server still running.
+    var input: std.ArrayListUnmanaged(u8) = .empty;
+    for (cases) |case| {
+        try input.appendSlice(alloc, case.message);
+        try input.appendSlice(alloc, "\n{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"initialize\"}\n");
+    }
+    const replies = try serverReplies(alloc, alloc, input.items);
+    try testing.expectEqual(2 * cases.len, replies.len);
+
+    for (cases, 0..) |case, i| {
+        const refusal = replies[2 * i].object;
+        try testing.expectEqual(@as(i64, -32600), refusal.get("error").?.object.get("code").?.integer);
+        const id_text = try utils.json.stringifyValue(alloc, refusal.get("id").?);
+        try testing.expectEqualStrings(case.id, id_text);
+
+        const answer = replies[2 * i + 1].object;
+        try testing.expectEqual(@as(i64, 99), answer.get("id").?.integer);
+        try testing.expect(answer.get("result") != null);
+    }
 }
