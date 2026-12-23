@@ -31,3 +31,20 @@
 **Verified by:** `./run-tests.sh "Scope parent lookup"` — answer key: Zig's own summary, which must count one test passed, and an unchanged `.test-results.json` (`rules/plan-format.md` § Verified by)
 
 **Found by:** /continue-plan on fix/mk-deqh-checker-scope-storage, 2026-12-23 — Builder.
+
+---
+
+## [ ] Debt MK-3MQS: The type checker's file is close to the size ceiling
+
+**Status:** Open
+**Kind:** extraction
+**Where:** `src/compiler/checker.zig`
+**Due when:** touching `src/compiler/checker.zig`
+
+**Description:** `checker.zig` holds 1447 lines of code and 1926 lines in all, 74 below the 2000-line ceiling. It was not split with MK-DEQH because a split always gets its own branch.
+
+**Payment:** Move type resolution, `resolveTypeNode` through `resolveTupleType` (about 115 lines), to `src/compiler/type_resolver.zig`. No behavior changes.
+
+**Verified by:** `./run-tests.sh`, with no test changed — answer key: the existing checker tests, which must all pass as they stand (`rules/plan-format.md` § Verified by)
+
+**Found by:** /qa-review on fix/mk-deqh-checker-scope-storage, 2026-12-23 — file-size-checker; reviewer's reading, not re-verified.

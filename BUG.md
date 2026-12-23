@@ -203,10 +203,11 @@
 **Steps to reproduce:**
 1. Start `zig-out/bin/mcp-klar` and send `initialize`.
 2. Send `tools/call` for `klar_check` with a file holding `fn add(a: i32, b: i32) -> i32 { return a + b }` and `fn main() -> i32 { return 0 }`, one statement per line.
+3. One function is enough: send `klar_check` with `fn f(a: bool)` holding `let x = 1` and then two `if a` blocks, the first with `let y = 2` and `y`, the second with `let y = 3` and `y`, one statement per line.
 
 **Expected:** 0 errors, as the installed `klar check` reports.
 
-**Actual:** `return type mismatch: expected void, found i32`. `~/Fun/Klar/examples/hello.kl` gets several such errors.
+**Actual:** `return type mismatch: expected void, found i32`. `~/Fun/Klar/examples/hello.kl` gets several such errors. Step 3 gives `redefinition of 'y'` (qa-review of MK-DEQH, 2026-12-23, reviewer's probe).
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
