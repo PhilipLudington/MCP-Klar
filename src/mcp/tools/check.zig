@@ -6,6 +6,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const makeErrorResponse = @import("reply.zig").makeErrorResponse;
+const makeReadErrorResponse = @import("reply.zig").makeReadErrorResponse;
 const checker = @import("compiler").checker;
 const utils = @import("utils");
 const cached_analysis = @import("cached_analysis.zig");
@@ -65,9 +66,7 @@ pub fn execute(allocator: Allocator, params: ?std.json.Value) !std.json.Value {
 
     // Get the source code using cached_analysis helper
     var source = cached_analysis.getSourceContent(allocator, file_path, content_override) catch |err| {
-        var buf: [256]u8 = undefined;
-        const msg = std.fmt.bufPrint(&buf, "Failed to read file '{s}': {s}", .{ file_path, @errorName(err) }) catch "Failed to read file";
-        return makeErrorResponse(allocator, msg);
+        return makeReadErrorResponse(allocator, file_path, err);
     };
     defer source.deinit(allocator);
 

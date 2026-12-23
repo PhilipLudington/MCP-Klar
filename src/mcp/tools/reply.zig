@@ -23,3 +23,10 @@ pub fn makeErrorResponse(allocator: Allocator, message: []const u8) !std.json.Va
 
     return .{ .object = outer };
 }
+
+/// Builds the reply for a file the tool could not read. The path may be any length.
+pub fn makeReadErrorResponse(allocator: Allocator, file_path: []const u8, err: anyerror) !std.json.Value {
+    const message = try std.fmt.allocPrint(allocator, "Failed to read file '{s}': {s}", .{ file_path, @errorName(err) });
+    defer allocator.free(message);
+    return makeErrorResponse(allocator, message);
+}

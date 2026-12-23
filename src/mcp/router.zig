@@ -217,11 +217,17 @@ pub const Router = struct {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing params");
         };
 
-        const obj = p.object;
+        const obj = switch (p) {
+            .object => |o| o,
+            else => return protocol.errorResponse(null, ErrorCode.invalid_params, "Params must be an object"),
+        };
         const name_value = obj.get("name") orelse {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing tool name");
         };
-        const name = name_value.string;
+        const name = switch (name_value) {
+            .string => |s| s,
+            else => return protocol.errorResponse(null, ErrorCode.invalid_params, "Tool name must be a string"),
+        };
 
         const arguments = obj.get("arguments");
 
@@ -262,7 +268,10 @@ pub const Router = struct {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing params");
         };
 
-        const obj = p.object;
+        const obj = switch (p) {
+            .object => |o| o,
+            else => return protocol.errorResponse(null, ErrorCode.invalid_params, "Params must be an object"),
+        };
         const uri_value = obj.get("uri") orelse {
             return protocol.errorResponse(null, ErrorCode.invalid_params, "Missing resource URI");
         };

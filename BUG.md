@@ -92,9 +92,9 @@
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
-**Fix:** `buildSuccessResponse` copies each message into the reply (`src/mcp/tools/check.zig`).
+**Fix:** `buildSuccessResponse` copies each message into the reply (`src/mcp/tools/check.zig`). The review found the same fault in `klar_completions`: its `receiver_type` is now copied too (`src/mcp/tools/completions.zig`).
 
-**Test:** `test/integration_test.zig`, the two "klar_check messages in data match the text" tests (Bug MK-WU4S).
+**Test:** `test/integration_test.zig`, the two "klar_check messages in data match the text" tests and "klar_completions names the receiver type of a struct" (Bug MK-WU4S).
 
 ---
 
@@ -116,9 +116,9 @@
 
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
-**Fix:** The six copies of `makeErrorResponse` are one function that copies its message (`src/mcp/tools/reply.zig`), and the router allocates its two failure messages (`src/mcp/router.zig`).
+**Fix:** The six copies of `makeErrorResponse` are one function that copies its message (`src/mcp/tools/reply.zig`), and the router allocates its two failure messages (`src/mcp/router.zig`). The read error is built at its full length, so a long path is no longer dropped from it.
 
-**Test:** `test/integration_test.zig`, "every tool names the file it could not read (Bug MK-SPTH)" and "router names the tool or resource that failed (Bug MK-SPTH)".
+**Test:** `test/integration_test.zig`, "every tool names the file it could not read (Bug MK-SPTH)", "every tool names a file with a long path it could not read (Bug MK-SPTH)" and "router names the tool or resource that failed (Bug MK-SPTH)".
 
 ---
 
