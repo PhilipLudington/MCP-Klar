@@ -322,3 +322,47 @@
 **Verified by:** the steps to reproduce above — answer key: **Expected** (`rules/plan-format.md` § Verified by)
 
 **Found by:** /qa-review on fix/mk-npsa-stdio-message-reading, 2026-12-23 — code-reviewer; reviewer's evidence, not re-run; `src/mcp/server.zig:97` and `src/compat.zig:296` read.
+
+---
+
+## [x] Bug MK-7G94: A line or column number above 4,294,967,295 crashes the server
+
+**Status:** Closed — not fixed
+
+**System:** tool position arguments — `execute` (`src/mcp/tools/hover.zig`, `src/mcp/tools/definition.zig`, `src/mcp/tools/references.zig`, `src/mcp/tools/completions.zig`)
+
+**Description:** The four tools that take a position convert `line` and `column` to a 32-bit number after checking only that they are above zero. A larger value stops the server.
+
+**Steps to reproduce:**
+1. Start `zig-out/bin/mcp-klar`.
+2. Send `tools/call` for `klar_hover` with `file` `a.kl`, `content` `let x = 1`, `line` 4294967296 and `column` 1.
+
+**Expected:** An error reply, and the server still running (`DESIGN.md` § Graceful Degradation: "The server should never crash").
+
+**Actual:** Panic `integer does not fit in destination type` at `src/mcp/tools/hover.zig:72`, exit 134, no reply.
+
+**Found by:** /qa-review on fix/mk-ta62-message-validation, 2026-12-23 — code-reviewer and security-checker; reproduced on a fresh build.
+
+**Closed:** 2026-12-25 — not fixed, because no real request reaches it: no source file has that many lines, and Claude Code, the server's one client, has no reason to send such a number. It is a missing check in this server, not a limit of Klar. The fix, if it is ever wanted, is about 8 lines: refuse a value that does not fit, in all eight places. Decided by Philip.
+
+---
+
+## [x] Bug MK-T7BF: Very deeply nested code crashes the server
+
+**Status:** Closed — not fixed
+
+**System:** parser nesting depth — `parsePrecedence`, `parsePrefixExpr` (`src/compiler/parser.zig`)
+
+**Description:** The parser calls itself once per nesting level and has no limit, so very deep nesting runs out of stack and ends the server.
+
+**Steps to reproduce:**
+1. Start `zig-out/bin/mcp-klar`.
+2. Send `tools/call` for `klar_check` with `file` `a.kl` and `content` `let x = ` followed by 10,000 `(`.
+
+**Expected:** A diagnostic, and the server still running (`DESIGN.md` § Graceful Degradation: "The server should never crash").
+
+**Actual:** Segmentation fault in `parsePrefixExpr`, exit 134, no reply. The same request with 1,000 `(` is answered.
+
+**Found by:** /qa-review on fix/mk-ta62-message-validation, 2026-12-23 — security-checker; reproduced on a fresh build.
+
+**Closed:** 2026-12-25 — not fixed, because nobody writes code nested that deep, and the Klar compiler crashes on it too: `klar check` 0.5.0 passes 2,827 nested brackets and crashes at 2,897. Klar's docs name no nesting limit. Klar was asked the same day whether it is a known limitation (mail `nesting-and-line-limits`); if Klar sets a limit, this parser should use the same number. Decided by Philip.
