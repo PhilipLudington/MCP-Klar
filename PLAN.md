@@ -1,4 +1,5 @@
 # Klar MCP Server Implementation Plan
+<!-- format: plan 1 -->
 
 > Zig-based MCP server providing Klar language intelligence to Claude Code
 
