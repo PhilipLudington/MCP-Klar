@@ -345,6 +345,8 @@
 
 **Closed:** 2026-12-25 — not fixed, because no real request reaches it: no source file has that many lines, and Claude Code, the server's one client, has no reason to send such a number. It is a missing check in this server, not a limit of Klar. The fix, if it is ever wanted, is about 8 lines: refuse a value that does not fit, in all eight places. Decided by Philip.
 
+**Klar's answer:** 2026-12-29 — not a limit of Klar and not a bug there: no real file reaches it, so Klar files and documents nothing. From mail: Klar, 2026-12-29, `nesting-and-line-limits-answer`.
+
 ---
 
 ## [x] Bug MK-T7BF: Very deeply nested code crashes the server
@@ -366,3 +368,5 @@
 **Found by:** /qa-review on fix/mk-ta62-message-validation, 2026-12-23 — security-checker; reproduced on a fresh build.
 
 **Closed:** 2026-12-25 — not fixed, because nobody writes code nested that deep, and the Klar compiler crashes on it too: `klar check` 0.5.0 passes 2,827 nested brackets and crashes at 2,897. Klar's docs name no nesting limit. Klar was asked the same day whether it is a known limitation (mail `nesting-and-line-limits`); if Klar sets a limit, this parser should use the same number. Decided by Philip.
+
+**Klar's answer:** 2026-12-29 — a bug in Klar, not a known limitation: Klar Bug KL-WXR7, deferred until after v0.6.0. The planned fix is a maximum depth named in Klar's docs, with an error past it. The number is not chosen yet; Klar mails it here when it is. Nothing changes here until then. This is the Klar session's judgement, not a ruling by Philip. From mail: Klar, 2026-12-29, `nesting-and-line-limits-answer`.
